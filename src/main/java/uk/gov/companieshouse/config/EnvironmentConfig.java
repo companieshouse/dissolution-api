@@ -15,7 +15,7 @@ public class EnvironmentConfig {
     @Value("${email.chsFinanceEmail}")
     private String chsFinanceEmail;
 
-    @Value("$email.chsSupportEmail")
+    @Value("${email.chsSupportEmail}")
     private String chsSupportEmail;
     
     @Value("${cdn.host}")
@@ -25,6 +25,7 @@ public class EnvironmentConfig {
         return environmentName;
     }
 
+    // unused setter for environmentName, but keeping it for future use
     public void setEnvironmentName(String environmentName) {
         this.environmentName = environmentName;
     }
@@ -33,6 +34,7 @@ public class EnvironmentConfig {
         return chsUrl;
     }
 
+    // unused setter for chsUrl, but keeping it for future use
     public void setChsUrl(String chsUrl) {
         this.chsUrl = chsUrl;
     }
