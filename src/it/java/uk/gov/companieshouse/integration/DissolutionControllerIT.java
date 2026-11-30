@@ -171,8 +171,10 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
                 assertThat(dissolution.getCreatedBy().getUserId()).isEqualTo(ERIC_IDENTITY_VALUE);
                 assertThat(dissolution.getCreatedBy().getEmail()).isEqualTo(ERIC_EMAIL);
             });
-            verify(moreThanOrExactly(1), getRequestedFor(urlEqualTo(TRANSACTION_URI)));
-            verify(1, getRequestedFor(urlEqualTo(COMPANY_PROFILE_URI)));
+            verify(moreThanOrExactly(1), getRequestedFor(urlEqualTo(TRANSACTION_URI))
+                .withHeader(HttpHeaders.AUTHORIZATION, equalTo("Bearer test-token")));
+            verify(1, getRequestedFor(urlEqualTo(COMPANY_PROFILE_URI))
+                .withHeader(HttpHeaders.AUTHORIZATION, equalTo("Bearer test-token")));
             verify(1, patchRequestedFor(urlEqualTo(PRIVATE_TRANSACTION_URI))
                     .withRequestBody(matchingJsonPath("$.resources['" + String.format(DISSOLUTION_BASE_URI_PATTERN, COMPANY_NUMBER, TRANSACTION_ID) + "'].kind", equalTo(FILING_KIND_DS01))));
         }
