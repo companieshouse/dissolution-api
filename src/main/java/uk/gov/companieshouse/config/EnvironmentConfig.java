@@ -25,7 +25,6 @@ public class EnvironmentConfig {
         return environmentName;
     }
 
-
     public void setEnvironmentName(String environmentName) {
         this.environmentName = environmentName;
     }
@@ -33,7 +32,6 @@ public class EnvironmentConfig {
     public String getChsUrl() {
         return chsUrl;
     }
-
 
     public void setChsUrl(String chsUrl) {
         this.chsUrl = chsUrl;
