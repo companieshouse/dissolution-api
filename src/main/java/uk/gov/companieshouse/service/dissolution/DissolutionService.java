@@ -100,8 +100,16 @@ public class DissolutionService {
         patcher.handlePayment(body, applicationReference);
     }
 
+    public void handlePayment(PaymentPatchRequest body, String transactionId, String companyNumber) throws DissolutionNotFoundException {
+        patcher.handlePayment(body, transactionId, companyNumber);
+    }
+
     public void setPaymentReference(String paymentReference, String applicationReference) throws DissolutionNotFoundException {
         patcher.setPaymentReference(paymentReference, applicationReference);
+    }
+
+    public void setPaymentReference(String paymentReference, String transactionId, String companyNumber) throws DissolutionNotFoundException {
+        patcher.setPaymentReference(paymentReference, transactionId, companyNumber);
     }
 
     public boolean doesDissolutionRequestExistForCompanyByCompanyNumber(String companyNumber) {
@@ -114,6 +122,10 @@ public class DissolutionService {
 
     public Optional<DissolutionGetResponse> getByApplicationReference(String applicationReference) {
         return getter.getByApplicationReference(applicationReference);
+    }
+
+    public Optional<DissolutionGetResponse> getByTransactionIdAndCompanyNumber(String transactionId, String companyNumber) {
+        return getter.getByTransactionIdAndCompanyNumber(transactionId, companyNumber);
     }
 
     public Dissolution getDissolutionById(String dissolutionId) {

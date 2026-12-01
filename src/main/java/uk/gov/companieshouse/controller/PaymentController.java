@@ -37,18 +37,16 @@ public class PaymentController {
     private final DissolutionService dissolutionService;
     private final PaymentService paymentService;
     private final PaymentValidator paymentValidator;
-    private final TransactionService transactionService;
 
     public PaymentController(
             DissolutionService dissolutionService,
             PaymentService paymentService,
-            PaymentValidator paymentValidator, TransactionService transactionService
+            PaymentValidator paymentValidator
     ) {
         super();
         this.dissolutionService = dissolutionService;
         this.paymentService = paymentService;
         this.paymentValidator = paymentValidator;
-        this.transactionService = transactionService;
     }
 
     @Operation(summary = "Get Payment UI Data", tags = "Dissolution")
@@ -99,11 +97,6 @@ public class PaymentController {
                 throw new InternalServerErrorException(e.getMessage());
             } catch (DissolutionNotFoundException e) {
                 throw new NotFoundException();
-            }
-
-            if (PaymentMethod.ACCOUNT.equals(body.getPaymentMethod())
-                && StringUtils.isNotBlank(dissolutionInfo.getTransactionId())) {
-                transactionService.removeCostsFromTransactionIfApplicable(dissolutionInfo.getTransactionId());
             }
         } else {
             try {

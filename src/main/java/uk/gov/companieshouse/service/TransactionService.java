@@ -7,9 +7,7 @@ import uk.gov.companieshouse.api.handler.exception.URIValidationException;
 import uk.gov.companieshouse.api.model.transaction.Resource;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionPayment;
-import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
 import uk.gov.companieshouse.client.ApiClientProvider;
-import uk.gov.companieshouse.exception.ConflictException;
 import uk.gov.companieshouse.exception.ServiceException;
 import uk.gov.companieshouse.exception.TransactionNotFoundException;
 import uk.gov.companieshouse.model.Constants;
@@ -19,6 +17,8 @@ import java.io.IOException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 import static uk.gov.companieshouse.model.Constants.DISSOLUTION_BASE_URI_PATTERN;
 
@@ -90,38 +90,29 @@ public class TransactionService {
         patchTransaction(transaction);
     }
 
-    public void removeCostsFromTransactionIfApplicable(String transactionId){
-        var transaction = getTransaction(transactionId);
-
-        if (transaction == null) {
-            throw new TransactionNotFoundException(
-                    String.format("No transaction found with id %s", transactionId));
+    public void removeCostsFromTransaction(Transaction existingTransaction) {
+        if (Objects.isNull(existingTransaction.getResources())) {
+            return;
         }
 
-        if(transaction.getStatus() == TransactionStatus.CLOSED){
-            throw new ConflictException("Cannot process pay by account: transaction is closed");
-        }
-
-        removeCostsFromTransaction(transaction);
-    }
-
-    private void removeCostsFromTransaction(Transaction existingTransaction) {
-        var resources = existingTransaction.getResources();
-
-        var resourceEntry = resources.entrySet().iterator().next();
-        var resourceUri = resourceEntry.getKey();
-        var existingResource = resourceEntry.getValue();
-
-        Map<String, String> links = new HashMap<>(existingResource.getLinks());
-        links.remove("costs");
-
-        var updatedResource = createTransactionResource(existingResource.getKind(), links);
+        Map<String, Resource> updatedResources = existingTransaction.getResources().entrySet().stream()
+                .collect(Collectors.toMap(
+                        Map.Entry::getKey,
+                        entry -> removeCostsLink(entry.getValue())
+                ));
 
         var transaction = new Transaction();
         transaction.setId(existingTransaction.getId());
-        transaction.setResources(Collections.singletonMap(resourceUri, updatedResource));
+        transaction.setResources(updatedResources);
 
         patchTransaction(transaction);
+    }
+
+    private Resource removeCostsLink(Resource resource) {
+        Map<String, String> links = new HashMap<>(Objects.requireNonNullElseGet(resource.getLinks(), Map::of));
+        links.remove("costs");
+
+        return createTransactionResource(resource.getKind(), links);
     }
 
     private Resource createTransactionResource(String kind, Map<String, String> links) {

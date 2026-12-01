@@ -64,6 +64,17 @@ public class PaymentFixtures {
         return paymentPatchRequest;
     }
 
+    public static PaymentPatchRequest generatePayByAccountPatchRequest() {
+        PaymentPatchRequest paymentPatchRequest = new PaymentPatchRequest();
+
+        paymentPatchRequest.setPaidAt(Timestamp.valueOf(LocalDateTime.now()));
+        paymentPatchRequest.setStatus(PaymentStatus.PAID);
+        paymentPatchRequest.setPaymentMethod(PaymentMethod.ACCOUNT);
+        paymentPatchRequest.setAccountNumber("123456789");
+
+        return paymentPatchRequest;
+    }
+
     public static PaymentInformation generatePaymentInformation() {
         PaymentInformation paymentInformation = new PaymentInformation();
 

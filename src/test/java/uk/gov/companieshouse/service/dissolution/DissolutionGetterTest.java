@@ -6,6 +6,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.companieshouse.fixtures.DissolutionFixtures;
+import static uk.gov.companieshouse.fixtures.TransactionFixtures.TRANSACTION_ID;
 import uk.gov.companieshouse.mapper.DissolutionResponseMapper;
 import uk.gov.companieshouse.model.db.dissolution.Dissolution;
 import uk.gov.companieshouse.model.dto.dissolution.DissolutionGetResponse;
@@ -28,7 +29,6 @@ class DissolutionGetterTest {
 
     @Mock
     private DissolutionResponseMapper responseMapper;
-
     public static final String COMPANY_NUMBER = "12345678";
     public static final String USER_ID = "123";
     public static final String APPLICATION_REFERENCE = "XYZ456";
@@ -54,5 +54,19 @@ class DissolutionGetterTest {
         final Optional<DissolutionGetResponse> result = getter.getByApplicationReference(APPLICATION_REFERENCE);
 
         assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void getByTransactionIdAndCompanyNumber_findsDissolution_mapsToDissolutionResponse_returnsGetResponse() {
+        final Dissolution dissolution = DissolutionFixtures.generateDissolution();
+        final DissolutionGetResponse response = DissolutionFixtures.generateDissolutionGetResponse();
+
+        when(repository.findByTransactionIdAndCompanyNumber(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(Optional.of(dissolution));
+        when(responseMapper.mapToDissolutionGetResponse(dissolution)).thenReturn(response);
+
+        final Optional<DissolutionGetResponse> result = getter.getByTransactionIdAndCompanyNumber(TRANSACTION_ID, COMPANY_NUMBER);
+
+        assertTrue(result.isPresent());
+        assertEquals(response, result.get());
     }
 }

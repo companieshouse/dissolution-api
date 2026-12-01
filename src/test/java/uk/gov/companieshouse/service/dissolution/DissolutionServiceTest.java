@@ -275,6 +275,25 @@ class DissolutionServiceTest {
     }
 
     @Test
+    void handlePayment_forTransactionModelDissolution_delegatesToPatcher() throws DissolutionNotFoundException {
+        PaymentPatchRequest data = generatePaymentPatchRequest();
+
+        dissolutionService.handlePayment(data, TRANSACTION_ID, COMPANY_NUMBER);
+
+        verify(patcher, times(1)).handlePayment(data, TRANSACTION_ID, COMPANY_NUMBER);
+    }
+
+    @Test
+    void handlePayment_forTransactionModelDissolution_whenPatcherThrowsDissolutionNotFoundException_propagatesException() throws DissolutionNotFoundException {
+        PaymentPatchRequest data = generatePaymentPatchRequest();
+
+        doThrow(new DissolutionNotFoundException("not found")).when(patcher).handlePayment(data, TRANSACTION_ID, COMPANY_NUMBER);
+
+        assertThrows(DissolutionNotFoundException.class,
+                () -> dissolutionService.handlePayment(data, TRANSACTION_ID, COMPANY_NUMBER));
+    }
+
+    @Test
     void givenGetDissolutionByIdCalled_whenLinkedDissolutionExists_returnsDissolution() {
         final var dissolution = aDissolution().withId(DISSOLUTION_ID).build();
 

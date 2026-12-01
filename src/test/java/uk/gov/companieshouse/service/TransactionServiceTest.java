@@ -25,7 +25,6 @@ import uk.gov.companieshouse.api.model.ApiResponse;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionPayment;
 import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
-import uk.gov.companieshouse.exception.ConflictException;
 import uk.gov.companieshouse.fixtures.TransactionResourceTestDataBuilder.Link;
 import uk.gov.companieshouse.client.ApiClientProvider;
 import uk.gov.companieshouse.exception.ServiceException;
@@ -43,6 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.DisplayNameGenerator.ReplaceUnderscores;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.companieshouse.fixtures.FilingTestDataBuilder.aFiling;
 import static uk.gov.companieshouse.fixtures.TransactionFixtures.TRANSACTION_ID;
@@ -320,15 +320,8 @@ class TransactionServiceTest {
 
         private static final String RESOURCE_URI = "/company/12345678/transactions/" + TRANSACTION_ID;
 
-        @BeforeEach
-        void initialize() throws IOException {
-            when(apiClientProvider.getApiClient()).thenReturn(apiClient);
-            when(apiClient.transactions()).thenReturn(transactionsResourceHandler);
-            when(transactionsResourceHandler.get(GET_TRANSACTION_URI)).thenReturn(transactionsGet);
-        }
-
         @Test
-        void removesCostsLink_whenTransactionIsOpenWithResources() throws IOException, URIValidationException {
+        void when_transaction_is_open_with_resources_costs_link_is_removed() throws IOException, URIValidationException {
             var existingTransaction = aTransaction()
                     .withStatus(TransactionStatus.OPEN)
                     .withResources(aTransactionResource()
@@ -342,16 +335,13 @@ class TransactionServiceTest {
 
             var patchedTransactionCaptor = ArgumentCaptor.forClass(Transaction.class);
 
-            when(transactionsGet.execute()).thenReturn(apiGetResponse);
-            when(apiGetResponse.getData()).thenReturn(existingTransaction);
-
             when(apiClientProvider.getInternalApiClient()).thenReturn(internalApiClient);
             when(internalApiClient.privateTransaction()).thenReturn(privateTransactionResourceHandler);
             when(privateTransactionResourceHandler.patch(eq(PATCH_TRANSACTION_URI), patchedTransactionCaptor.capture())).thenReturn(transactionsPatch);
             when(transactionsPatch.execute()).thenReturn(apiPatchResponse);
             when(apiPatchResponse.getStatusCode()).thenReturn(204);
 
-            transactionService.removeCostsFromTransactionIfApplicable(TRANSACTION_ID);
+            transactionService.removeCostsFromTransaction(existingTransaction);
 
             var patched = patchedTransactionCaptor.getValue();
             var patchedResource = patched.getResources().get(RESOURCE_URI);
@@ -361,18 +351,18 @@ class TransactionServiceTest {
         }
 
         @Test
-        void throwsConflictException_whenTransactionIsClosed() throws ApiErrorResponseException, URIValidationException {
-            var closedTransaction = aTransaction().withStatus(TransactionStatus.CLOSED).build();
+        void when_transaction_has_no_resources_no_api_client_call() {
+            var existingTransaction = aTransaction()
+                    .withStatus(TransactionStatus.OPEN)
+                    .build();
 
-            when(transactionsGet.execute()).thenReturn(apiGetResponse);
-            when(apiGetResponse.getData()).thenReturn(closedTransaction);
+            transactionService.removeCostsFromTransaction(existingTransaction);
 
-            assertThrows(ConflictException.class,
-                    () -> transactionService.removeCostsFromTransactionIfApplicable(TRANSACTION_ID));
+            verifyNoInteractions(apiClientProvider, internalApiClient, privateTransactionResourceHandler);
         }
 
         @Test
-        void throwsServiceException_whenPatchFails() throws IOException, URIValidationException {
+        void when_transaction_patch_fails_serviceException_is_thrown() throws IOException, URIValidationException {
             var existingTransaction = aTransaction()
                     .withStatus(TransactionStatus.OPEN)
                     .withResources(aTransactionResource()
@@ -380,16 +370,13 @@ class TransactionServiceTest {
                             .withLinks(Link.aLink("costs", RESOURCE_URI + "/costs")))
                     .build();
 
-            when(transactionsGet.execute()).thenReturn(apiGetResponse);
-            when(apiGetResponse.getData()).thenReturn(existingTransaction);
-
             when(apiClientProvider.getInternalApiClient()).thenReturn(internalApiClient);
             when(internalApiClient.privateTransaction()).thenReturn(privateTransactionResourceHandler);
             when(privateTransactionResourceHandler.patch(eq(PATCH_TRANSACTION_URI), any(Transaction.class))).thenReturn(transactionsPatch);
             when(transactionsPatch.execute()).thenThrow(ApiErrorResponseException.fromIOException(new IOException("ERROR")));
 
             assertThrows(ServiceException.class,
-                    () -> transactionService.removeCostsFromTransactionIfApplicable(TRANSACTION_ID));
+                    () -> transactionService.removeCostsFromTransaction(existingTransaction));
         }
     }
 }

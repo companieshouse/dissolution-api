@@ -125,8 +125,24 @@ public class DissolutionPatcher {
         dissolutionEmailService.sendSuccessfulPaymentEmail(dissolution);
     }
 
+    public void handlePayment(PaymentPatchRequest body, String transactionId, String companyNumber ) throws DissolutionNotFoundException {
+        final Dissolution dissolution = this.repository.findByTransactionIdAndCompanyNumber(transactionId, companyNumber).orElseThrow(DissolutionNotFoundException::new);
+
+        this.addPaymentInformation(body, dissolution);
+
+        this.repository.save(dissolution);
+    }
+
     public void setPaymentReference(String paymentReference, String applicationReference) throws DissolutionNotFoundException {
         final Dissolution dissolution = this.repository.findByDataApplicationReference(applicationReference).orElseThrow(DissolutionNotFoundException::new);
+
+        this.addPaymentReference(paymentReference, dissolution);
+
+        this.repository.save(dissolution);
+    }
+
+    public void setPaymentReference(String paymentReference, String transactionId, String companyNumber) throws DissolutionNotFoundException {
+        final Dissolution dissolution = this.repository.findByTransactionIdAndCompanyNumber(transactionId, companyNumber).orElseThrow(DissolutionNotFoundException::new);
 
         this.addPaymentReference(paymentReference, dissolution);
 
