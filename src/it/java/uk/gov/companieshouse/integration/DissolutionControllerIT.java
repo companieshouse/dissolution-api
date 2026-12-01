@@ -297,6 +297,20 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
             verify(1, patchRequestedFor(urlEqualTo(PRIVATE_TRANSACTION_URI)));
             assertThat(mongoTemplate.findAll(Dissolution.class)).isEmpty();
         }
+
+        @Test
+        @DisplayName("returns 409 when the transaction belongs to a different company")
+        void returns409WhenTransactionBelongsToDifferentCompany() {
+            stubTransaction(transactionForCompany());
+            stubCompanyProfile(CompanyProfileApiFixtures.generateCompanyProfileApi());
+
+            authorisedPost(DISSOLUTION_PATH)
+                    .exchange()
+                    .expectStatus().isEqualTo(409);
+
+            assertThat(mongoTemplate.findAll(Dissolution.class)).isEmpty();
+            verify(0, patchRequestedFor(urlEqualTo(PRIVATE_TRANSACTION_URI)));
+        }
     }
 
     @Nested
@@ -408,6 +422,36 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
 
             assertThat(findSignatory(findOnlyDissolution(), OFFICER_ONE).hasDirectorApproval()).isFalse();
         }
+
+        @Test
+        @DisplayName("returns 409 when the transaction belongs to a different company")
+        void returns409WhenTransactionBelongsToDifferentCompany() {
+            insertDissolution(DissolutionStatus.PENDING, aDissolution());
+            stubTransaction(transactionForCompany());
+
+            authorisedPatch(APPROVE_PATH)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(approvalBody(OFFICER_ONE))
+                    .exchange()
+                    .expectStatus().isEqualTo(409);
+
+            assertThat(findSignatory(findOnlyDissolution(), OFFICER_ONE).hasDirectorApproval()).isFalse();
+        }
+
+        @Test
+        @DisplayName("returns 400 when the transaction is not linked to the dissolution")
+        void returns400WhenTransactionNotLinked() {
+            insertDissolution(DissolutionStatus.PENDING, aDissolution());
+            stubTransaction(unlinkedOpenTransaction());
+
+            authorisedPatch(APPROVE_PATH)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(approvalBody(OFFICER_ONE))
+                    .exchange()
+                    .expectStatus().isBadRequest();
+
+            assertThat(findSignatory(findOnlyDissolution(), OFFICER_ONE).hasDirectorApproval()).isFalse();
+        }
     }
 
     @Nested
@@ -503,6 +547,57 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
 
             assertThat(findOnlyDissolution().getStatus()).isEqualTo(DissolutionStatus.DRAFT);
         }
+
+        @Test
+        @DisplayName("returns 409 when the transaction is not open")
+        void returns409WhenTransactionNotOpen() {
+            insertDissolution(DissolutionStatus.DRAFT, aDissolution());
+            stubTransaction(transaction(TransactionStatus.CLOSED));
+            stubOfficers();
+
+            authorisedPost(INITIATION_PATH)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(initiationBody(Map.of("officer_id", OFFICER_ONE, "email", OFFICER_ONE_EMAIL)))
+                    .exchange()
+                    .expectStatus().isEqualTo(409);
+
+            assertThat(findOnlyDissolution().getStatus()).isEqualTo(DissolutionStatus.DRAFT);
+            verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
+        }
+
+        @Test
+        @DisplayName("returns 409 when the transaction belongs to a different company")
+        void returns409WhenTransactionBelongsToDifferentCompany() {
+            insertDissolution(DissolutionStatus.DRAFT, aDissolution());
+            stubTransaction(transactionForCompany());
+            stubOfficers();
+
+            authorisedPost(INITIATION_PATH)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(initiationBody(Map.of("officer_id", OFFICER_ONE, "email", OFFICER_ONE_EMAIL)))
+                    .exchange()
+                    .expectStatus().isEqualTo(409);
+
+            assertThat(findOnlyDissolution().getStatus()).isEqualTo(DissolutionStatus.DRAFT);
+            verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
+        }
+
+        @Test
+        @DisplayName("returns 400 when the transaction is not linked to the dissolution")
+        void returns400WhenTransactionNotLinked() {
+            insertDissolution(DissolutionStatus.DRAFT, aDissolution());
+            stubTransaction(unlinkedOpenTransaction());
+            stubOfficers();
+
+            authorisedPost(INITIATION_PATH)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(initiationBody(Map.of("officer_id", OFFICER_ONE, "email", OFFICER_ONE_EMAIL)))
+                    .exchange()
+                    .expectStatus().isBadRequest();
+
+            assertThat(findOnlyDissolution().getStatus()).isEqualTo(DissolutionStatus.DRAFT);
+            verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
+        }
     }
 
     @Nested
@@ -557,6 +652,45 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
             authorisedPost(RESEND_NOTIFICATION_PATH, OFFICER_ONE)
                     .exchange()
                     .expectStatus().isNotFound();
+
+            verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
+        }
+
+        @Test
+        @DisplayName("returns 409 when the transaction is not open")
+        void returns409WhenTransactionNotOpen() {
+            insertDissolution(DissolutionStatus.PENDING, aDissolution());
+            stubTransaction(transaction(TransactionStatus.CLOSED));
+
+            authorisedPost(RESEND_NOTIFICATION_PATH, OFFICER_ONE)
+                    .exchange()
+                    .expectStatus().isEqualTo(409);
+
+            verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
+        }
+
+        @Test
+        @DisplayName("returns 409 when the transaction belongs to a different company")
+        void returns409WhenTransactionBelongsToDifferentCompany() {
+            insertDissolution(DissolutionStatus.PENDING, aDissolution());
+            stubTransaction(transactionForCompany());
+
+            authorisedPost(RESEND_NOTIFICATION_PATH, OFFICER_ONE)
+                    .exchange()
+                    .expectStatus().isEqualTo(409);
+
+            verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
+        }
+
+        @Test
+        @DisplayName("returns 400 when the transaction is not linked to the dissolution")
+        void returns400WhenTransactionNotLinked() {
+            insertDissolution(DissolutionStatus.PENDING, aDissolution());
+            stubTransaction(unlinkedOpenTransaction());
+
+            authorisedPost(RESEND_NOTIFICATION_PATH, OFFICER_ONE)
+                    .exchange()
+                    .expectStatus().isBadRequest();
 
             verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
         }
@@ -631,6 +765,51 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
 
             assertThat(findSignatory(findOnlyDissolution(), OFFICER_ONE).getEmail()).isEqualTo(OFFICER_ONE_EMAIL);
         }
+
+        @Test
+        @DisplayName("returns 409 when the transaction is not open")
+        void returns409WhenTransactionNotOpen() {
+            insertDissolution(DissolutionStatus.PENDING, aDissolution());
+            stubTransaction(transaction(TransactionStatus.CLOSED));
+
+            authorisedPatch(SIGNATORY_PATH, OFFICER_ONE)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("email", SIGNATORY_EMAIL))
+                    .exchange()
+                    .expectStatus().isEqualTo(409);
+
+            assertThat(findSignatory(findOnlyDissolution(), OFFICER_ONE).getEmail()).isEqualTo(OFFICER_ONE_EMAIL);
+        }
+
+        @Test
+        @DisplayName("returns 409 when the transaction belongs to a different company")
+        void returns409WhenTransactionBelongsToDifferentCompany() {
+            insertDissolution(DissolutionStatus.PENDING, aDissolution());
+            stubTransaction(transactionForCompany());
+
+            authorisedPatch(SIGNATORY_PATH, OFFICER_ONE)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("email", SIGNATORY_EMAIL))
+                    .exchange()
+                    .expectStatus().isEqualTo(409);
+
+            assertThat(findSignatory(findOnlyDissolution(), OFFICER_ONE).getEmail()).isEqualTo(OFFICER_ONE_EMAIL);
+        }
+
+        @Test
+        @DisplayName("returns 400 when the transaction is not linked to the dissolution")
+        void returns400WhenTransactionNotLinked() {
+            insertDissolution(DissolutionStatus.PENDING, aDissolution());
+            stubTransaction(unlinkedOpenTransaction());
+
+            authorisedPatch(SIGNATORY_PATH, OFFICER_ONE)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("email", SIGNATORY_EMAIL))
+                    .exchange()
+                    .expectStatus().isBadRequest();
+
+            assertThat(findSignatory(findOnlyDissolution(), OFFICER_ONE).getEmail()).isEqualTo(OFFICER_ONE_EMAIL);
+        }
     }
 
     private static Transaction openTransaction() {
@@ -642,6 +821,22 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
                 .withStatus(status)
                 .withCompanyNumber(COMPANY_NUMBER)
                 .withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_DS01, COMPANY_NUMBER))
+                .build();
+    }
+
+    private static Transaction transactionForCompany() {
+        return TransactionTestDataBuilder.aTransaction()
+                .withStatus(TransactionStatus.OPEN)
+                .withCompanyNumber(DissolutionControllerIT.OTHER_COMPANY_NUMBER)
+                .withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_DS01, DissolutionControllerIT.OTHER_COMPANY_NUMBER))
+                .build();
+    }
+
+    private static Transaction unlinkedOpenTransaction() {
+        return TransactionTestDataBuilder.aTransaction()
+                .withStatus(TransactionStatus.OPEN)
+                .withCompanyNumber(COMPANY_NUMBER)
+                .withResources(Map.of())
                 .build();
     }
 
