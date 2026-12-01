@@ -67,6 +67,7 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
     private static final String OTHER_COMPANY_NUMBER = "99999";
     private static final String TRANSACTION_ID = TransactionFixtures.TRANSACTION_ID;
     private static final String OTHER_USER_ID = "someone-else";
+    private static final String UNKNOWN_OFFICER_ID = "unknown999";
 
     private static final String ERIC_REQUEST_ID = "XaBcDeF12345";
     private static final String ERIC_IDENTITY_VALUE = "user123";
@@ -348,7 +349,7 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
 
             authorisedPatch(APPROVE_PATH)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(approvalBody("unknown999"))
+                    .body(approvalBody(UNKNOWN_OFFICER_ID))
                     .exchange()
                     .expectStatus().isBadRequest();
 
@@ -429,7 +430,7 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
 
             authorisedPost(INITIATION_PATH)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(initiationBody(Map.of("officer_id", "unknown999", "email", "nobody@doe.com")))
+                    .body(initiationBody(Map.of("officer_id", UNKNOWN_OFFICER_ID, "email", "nobody@doe.com")))
                     .exchange()
                     .expectStatus().isBadRequest();
 
@@ -521,7 +522,7 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
             insertDissolution(DissolutionStatus.PENDING, aDissolution());
             stubTransaction(openTransaction());
 
-            authorisedPost(RESEND_NOTIFICATION_PATH, "unknown999")
+            authorisedPost(RESEND_NOTIFICATION_PATH, UNKNOWN_OFFICER_ID)
                     .exchange()
                     .expectStatus().isBadRequest();
 
