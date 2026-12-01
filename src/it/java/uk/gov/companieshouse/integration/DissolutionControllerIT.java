@@ -141,6 +141,20 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
             assertDissolutionUntouched();
         }
 
+        @ParameterizedTest(name = "{0} {1}")
+        @MethodSource("endpoints")
+        @DisplayName("returns 401 and calls no downstream services when the user only has READ on company status")
+        void returns401WhenCompanyStatusPermissionIsReadOnly(HttpMethod method, String path, Object[] extraUriVars) {
+            insertDissolution(DissolutionStatus.PENDING, aDissolution());
+
+            client.method(method).uri(path, uriVars(extraUriVars))
+                    .headers(h -> h.addAll(ericUserHeaders(ERIC_IDENTITY_VALUE, COMPANY_NUMBER, Permission.Value.READ)))
+                    .exchange()
+                    .expectStatus().isUnauthorized();
+
+            assertDissolutionUntouched();
+        }
+
         private void assertDissolutionUntouched() {
             final Dissolution stored = findOnlyDissolution();
             assertThat(stored.getStatus()).isEqualTo(DissolutionStatus.PENDING);
@@ -710,6 +724,10 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
      * Headers for a signed-in user authorised to dissolve the given company, as provided by the ERIC gateway.
      */
     private static HttpHeaders ericUserHeaders(String userId, String companyNumber) {
+        return ericUserHeaders(userId, companyNumber, Permission.Value.UPDATE);
+    }
+
+    private static HttpHeaders ericUserHeaders(String userId, String companyNumber, String companyStatusPermission) {
         final HttpHeaders headers = new HttpHeaders();
         headers.add(EricConstants.ERIC_IDENTITY, userId);
         headers.add("ERIC-Authorised-User", ERIC_EMAIL);
@@ -717,7 +735,7 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
         headers.add(EricConstants.ERIC_AUTHORISED_TOKEN_PERMISSIONS, String.format(
                 "%s=%s %s=%s",
                 Permission.Key.COMPANY_NUMBER, companyNumber,
-                Permission.Key.COMPANY_STATUS, Permission.Value.UPDATE
+                Permission.Key.COMPANY_STATUS, companyStatusPermission
         ));
         headers.add("ERIC-Access-Token", ERIC_ACCESS_TOKEN);
         return headers;
