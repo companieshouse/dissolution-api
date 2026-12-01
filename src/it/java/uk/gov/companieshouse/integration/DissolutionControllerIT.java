@@ -301,7 +301,7 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("returns 409 when the transaction belongs to a different company")
         void returns409WhenTransactionBelongsToDifferentCompany() {
-            stubTransaction(transactionForCompany());
+            stubTransaction(transaction(TransactionStatus.OPEN, OTHER_COMPANY_NUMBER));
             stubCompanyProfile(CompanyProfileApiFixtures.generateCompanyProfileApi());
 
             authorisedPost(DISSOLUTION_PATH)
@@ -427,7 +427,7 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
         @DisplayName("returns 409 when the transaction belongs to a different company")
         void returns409WhenTransactionBelongsToDifferentCompany() {
             insertDissolution(DissolutionStatus.PENDING, aDissolution());
-            stubTransaction(transactionForCompany());
+            stubTransaction(transaction(TransactionStatus.OPEN, OTHER_COMPANY_NUMBER));
 
             authorisedPatch(APPROVE_PATH)
                     .contentType(MediaType.APPLICATION_JSON)
@@ -569,7 +569,7 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
         @DisplayName("returns 409 when the transaction belongs to a different company")
         void returns409WhenTransactionBelongsToDifferentCompany() {
             insertDissolution(DissolutionStatus.DRAFT, aDissolution());
-            stubTransaction(transactionForCompany());
+            stubTransaction(transaction(TransactionStatus.OPEN, OTHER_COMPANY_NUMBER));
             stubOfficers();
 
             authorisedPost(INITIATION_PATH)
@@ -614,7 +614,6 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
                     .exchange()
                     .expectStatus().isOk();
 
-            verify(1, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
             verify(1, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)).withRequestBody(matchingJsonPath("$.email_address", equalTo(OFFICER_ONE_EMAIL))));
         }
 
@@ -673,7 +672,7 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
         @DisplayName("returns 409 when the transaction belongs to a different company")
         void returns409WhenTransactionBelongsToDifferentCompany() {
             insertDissolution(DissolutionStatus.PENDING, aDissolution());
-            stubTransaction(transactionForCompany());
+            stubTransaction(transaction(TransactionStatus.OPEN, OTHER_COMPANY_NUMBER));
 
             authorisedPost(RESEND_NOTIFICATION_PATH, OFFICER_ONE)
                     .exchange()
@@ -785,7 +784,7 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
         @DisplayName("returns 409 when the transaction belongs to a different company")
         void returns409WhenTransactionBelongsToDifferentCompany() {
             insertDissolution(DissolutionStatus.PENDING, aDissolution());
-            stubTransaction(transactionForCompany());
+            stubTransaction(transaction(TransactionStatus.OPEN, OTHER_COMPANY_NUMBER));
 
             authorisedPatch(SIGNATORY_PATH, OFFICER_ONE)
                     .contentType(MediaType.APPLICATION_JSON)
@@ -817,18 +816,14 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
     }
 
     private static Transaction transaction(TransactionStatus status) {
-        return TransactionTestDataBuilder.aTransaction()
-                .withStatus(status)
-                .withCompanyNumber(COMPANY_NUMBER)
-                .withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_DS01, COMPANY_NUMBER))
-                .build();
+        return transaction(status, COMPANY_NUMBER);
     }
 
-    private static Transaction transactionForCompany() {
+    private static Transaction transaction(TransactionStatus status, String companyNumber) {
         return TransactionTestDataBuilder.aTransaction()
-                .withStatus(TransactionStatus.OPEN)
-                .withCompanyNumber(DissolutionControllerIT.OTHER_COMPANY_NUMBER)
-                .withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_DS01, DissolutionControllerIT.OTHER_COMPANY_NUMBER))
+                .withStatus(status)
+                .withCompanyNumber(companyNumber)
+                .withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_DS01, companyNumber))
                 .build();
     }
 
