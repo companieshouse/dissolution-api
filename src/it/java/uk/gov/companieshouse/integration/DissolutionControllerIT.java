@@ -91,6 +91,10 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
     private static final String OFFICER_ONE_EMAIL = "john@doe.com";
     private static final String OFFICER_TWO = "def456";
     private static final String OFFICER_TWO_EMAIL = "fred@mercure.com";
+    private static final String SIGNATORY_NAME = "Jane Doe";
+    private static final String SIGNATORY_EMAIL = "jane.doe@mail.com";
+    private static final String UNKNOWN_OFFICER_EMAIL = "nobody@nowhere.com";
+
 
     @BeforeEach
     void stubEmailApi() {
@@ -405,8 +409,8 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
 
             authorisedPost(INITIATION_PATH)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(initiationBody(Map.of("officer_id", OFFICER_ONE, "email", "new.one@doe.com"),
-                            Map.of("officer_id", OFFICER_TWO, "email", "new.two@doe.com")))
+                    .body(initiationBody(Map.of("officer_id", OFFICER_ONE, "email", OFFICER_ONE_EMAIL),
+                            Map.of("officer_id", OFFICER_TWO, "email", OFFICER_TWO_EMAIL)))
                     .exchange()
                     .expectStatus().isNoContent();
 
@@ -415,10 +419,12 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
             assertThat(stored.getData().getDirectors())
                     .extracting(DissolutionDirector::getOfficerId, DissolutionDirector::getEmail)
                     .containsExactlyInAnyOrder(
-                            tuple(OFFICER_ONE, "new.one@doe.com"),
-                            tuple(OFFICER_TWO, "new.two@doe.com"));
-            verify(1, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)).withRequestBody(matchingJsonPath("$.email_address", equalTo("new.one@doe.com"))));
-            verify(1, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)).withRequestBody(matchingJsonPath("$.email_address", equalTo("new.two@doe.com"))));
+                            tuple(OFFICER_ONE, OFFICER_ONE_EMAIL),
+                            tuple(OFFICER_TWO, OFFICER_TWO_EMAIL));
+            verify(1, postRequestedFor(urlEqualTo(SEND_EMAIL_URI))
+                .withRequestBody(matchingJsonPath("$.email_address", equalTo(OFFICER_ONE_EMAIL))));
+            verify(1, postRequestedFor(urlEqualTo(SEND_EMAIL_URI))
+                .withRequestBody(matchingJsonPath("$.email_address", equalTo(OFFICER_TWO_EMAIL))));
         }
 
         @Test
@@ -430,7 +436,7 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
 
             authorisedPost(INITIATION_PATH)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(initiationBody(Map.of("officer_id", UNKNOWN_OFFICER_ID, "email", "nobody@doe.com")))
+                    .body(initiationBody(Map.of("officer_id", UNKNOWN_OFFICER_ID, "email", UNKNOWN_OFFICER_EMAIL)))
                     .exchange()
                     .expectStatus().isBadRequest();
 
@@ -554,13 +560,13 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
 
             authorisedPatch(SIGNATORY_PATH, OFFICER_ONE)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("email", "Jane.Doe@Mail.com", "on_behalf_name", "Jane Doe"))
+                    .body(Map.of("email", SIGNATORY_EMAIL, "on_behalf_name", SIGNATORY_NAME))
                     .exchange()
                     .expectStatus().isOk();
 
             final DissolutionDirector updated = findSignatory(findOnlyDissolution(), OFFICER_ONE);
-            assertThat(updated.getEmail()).isEqualTo("jane.doe@mail.com");
-            assertThat(updated.getOnBehalfName()).isEqualTo("Jane Doe");
+            assertThat(updated.getEmail()).isEqualTo(SIGNATORY_EMAIL);
+            assertThat(updated.getOnBehalfName()).isEqualTo(SIGNATORY_NAME);
         }
 
         @Test
@@ -573,7 +579,7 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
 
             authorisedPatch(SIGNATORY_PATH, OFFICER_ONE)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("email", "jane.doe@mail.com"))
+                    .body(Map.of("email", SIGNATORY_EMAIL))
                     .exchange()
                     .expectStatus().isBadRequest();
 
@@ -588,7 +594,7 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
 
             asUser(OTHER_USER_ID, client.patch(), SIGNATORY_PATH, OFFICER_ONE)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("email", "jane.doe@mail.com"))
+                    .body(Map.of("email", UNKNOWN_OFFICER_EMAIL))
                     .exchange()
                     .expectStatus().isBadRequest();
 
