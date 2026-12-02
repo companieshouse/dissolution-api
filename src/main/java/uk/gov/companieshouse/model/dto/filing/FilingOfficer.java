@@ -21,6 +21,14 @@ public class FilingOfficer {
     @JsonProperty("on_behalf_name")
     private String onBehalfName;
 
+    /**
+     * The signatory's CHS user id. Consumed by filing-notification-sender-java to send the
+     * "application submitted" (filing_received) email to every signatory.
+     * Renaming or removing this field will silently stop signatories receiving that email.
+     */
+    @JsonProperty("user_id")
+    private String userId;
+
     public FilingPersonName getPersonName() {
         return personName;
     }
@@ -59,5 +67,13 @@ public class FilingOfficer {
 
     public void setOnBehalfName(String onBehalfName) {
         this.onBehalfName = onBehalfName;
+    }
+
+    public String getUserId() {
+        return userId;
+    }
+
+    public void setUserId(String userId) {
+        this.userId = userId;
     }
 }
