@@ -7,6 +7,8 @@ import uk.gov.companieshouse.api.handler.exception.URIValidationException;
 import uk.gov.companieshouse.api.model.transaction.Resource;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionPayment;
+import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
+import uk.gov.companieshouse.api.request.QueryParam;
 import uk.gov.companieshouse.client.ApiClientProvider;
 import uk.gov.companieshouse.exception.ServiceException;
 import uk.gov.companieshouse.exception.TransactionNotFoundException;
@@ -14,8 +16,10 @@ import uk.gov.companieshouse.model.Constants;
 import uk.gov.companieshouse.service.transaction.DissolutionTransactionConfig;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -87,7 +91,7 @@ public class TransactionService {
         transaction.setCompanyName(config.companyName());
         transaction.setResources(Collections.singletonMap(submissionUri, createTransactionResource(config.filingKind(), submissionLinks)));
 
-        patchTransaction(transaction);
+        patchTransaction(transaction, false);
     }
 
     public void removeCostsFromTransaction(Transaction existingTransaction) {
@@ -104,8 +108,9 @@ public class TransactionService {
         var transaction = new Transaction();
         transaction.setId(existingTransaction.getId());
         transaction.setResources(updatedResources);
+        transaction.setStatus(TransactionStatus.CLOSED);
 
-        patchTransaction(transaction);
+        patchTransaction(transaction, true);
     }
 
     private Resource removeCostsLink(Resource resource) {
@@ -130,12 +135,14 @@ public class TransactionService {
         return linksMap;
     }
 
-    private void patchTransaction(Transaction transaction) throws ServiceException {
+    private void patchTransaction(Transaction transaction, boolean isForced) throws ServiceException {
         final var uri = TRANSACTIONS_PRIVATE_API_PREFIX + transaction.getId();
+        List<QueryParam> queryParams = isForced ? List.of(new QueryParam("force", "true")) : new ArrayList<>();
         try {
             var resp = apiClientProvider.getInternalApiClient()
                     .privateTransaction()
                     .patch(uri, transaction)
+                    .queryParams(queryParams)
                     .execute();
 
             if (resp.getStatusCode() != 204) {

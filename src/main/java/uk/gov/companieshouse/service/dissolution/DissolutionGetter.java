@@ -27,10 +27,4 @@ public class DissolutionGetter {
                 .findByDataApplicationReference(applicationReference)
                 .map(responseMapper::mapToDissolutionGetResponse);
     }
-
-    public Optional<DissolutionGetResponse> getByTransactionIdAndCompanyNumber(String transactionId, String companyNumber){
-        return repository
-                .findByTransactionIdAndCompanyNumber(transactionId, companyNumber)
-                .map(responseMapper::mapToDissolutionGetResponse);
-    }
 }

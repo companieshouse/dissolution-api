@@ -18,35 +18,25 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
-import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
 import uk.gov.companieshouse.exception.BadRequestException;
-import uk.gov.companieshouse.exception.ConflictException;
-import uk.gov.companieshouse.exception.DissolutionNotFoundException;
-import uk.gov.companieshouse.exception.EmailSendException;
-import uk.gov.companieshouse.exception.InternalServerErrorException;
-import uk.gov.companieshouse.exception.NotFoundException;
 import uk.gov.companieshouse.logging.Logger;
 import uk.gov.companieshouse.mapper.DissolutionInitiationMapper;
 import uk.gov.companieshouse.model.domain.CreateDraftDissolutionCommand;
 import uk.gov.companieshouse.model.domain.DissolutionDirectorApprovalCommand;
+import uk.gov.companieshouse.model.domain.PayByAccountCommand;
 import uk.gov.companieshouse.model.domain.ResendSignatoryNotificationCommand;
 import uk.gov.companieshouse.model.domain.UpdateSignatoryDetailsCommand;
 import uk.gov.companieshouse.model.dto.companyprofile.CompanyProfile;
-import uk.gov.companieshouse.model.dto.dissolution.*;
-import uk.gov.companieshouse.model.dto.payment.PaymentPatchRequest;
-import uk.gov.companieshouse.model.enums.DissolutionStatus;
-import uk.gov.companieshouse.model.enums.PaymentMethod;
-import uk.gov.companieshouse.model.enums.PaymentStatus;
+import uk.gov.companieshouse.model.dto.dissolution.DissolutionCreateDraftResponse;
+import uk.gov.companieshouse.model.dto.dissolution.DissolutionDirectorPatchRequest;
+import uk.gov.companieshouse.model.dto.dissolution.DissolutionInitiationRequest;
+import uk.gov.companieshouse.model.dto.dissolution.DissolutionPatchRequest;
+import uk.gov.companieshouse.model.dto.dissolution.PayByAccountRequest;
 import uk.gov.companieshouse.sdk.manager.ApiSdkManager;
 import uk.gov.companieshouse.service.CompanyProfileService;
-import uk.gov.companieshouse.service.TransactionService;
 import uk.gov.companieshouse.service.dissolution.DissolutionService;
-import uk.gov.companieshouse.service.dissolution.validator.PaymentValidator;
 
-import static uk.gov.companieshouse.model.Constants.COMPANY_NUMBER_KEY;
-import static uk.gov.companieshouse.model.Constants.HEADER_ERIC_REQUEST_ID;
-import static uk.gov.companieshouse.model.Constants.OFFICER_ID_KEY;
-import static uk.gov.companieshouse.model.Constants.TRANSACTION_KEY;
+import static uk.gov.companieshouse.model.Constants.*;
 import static uk.gov.companieshouse.model.LogAction.DISSOLUTION_DRAFT_REQUESTED;
 import static uk.gov.companieshouse.model.LogAction.DISSOLUTION_INITIATION_REQUESTED;
 import static uk.gov.companieshouse.util.EricHelper.getEmail;
@@ -56,26 +46,22 @@ import static uk.gov.companieshouse.util.LogContext.forAction;
 @RestController
 @Tag(name = "Dissolution (Transaction Model)", description = "Endpoints for managing dissolution requests via the transaction model")
 @RequestMapping("/company/{company-number}/transactions/{transaction_id}/dissolution")
-public class  TransactionsDissolutionController {
+public class TransactionsDissolutionController {
 
     private final DissolutionService dissolutionService;
     private final CompanyProfileService companyProfileService;
     private final DissolutionInitiationMapper dissolutionInitiationMapper;
     private final Logger logger;
-    private final PaymentValidator paymentValidator;
-    private final TransactionService transactionService;
 
     public TransactionsDissolutionController(
             DissolutionService dissolutionService,
             CompanyProfileService companyProfileService,
             DissolutionInitiationMapper dissolutionInitiationMapper,
-            Logger logger, PaymentValidator paymentValidator, TransactionService transactionService) {
+            Logger logger) {
         this.dissolutionService = dissolutionService;
         this.companyProfileService = companyProfileService;
         this.dissolutionInitiationMapper = dissolutionInitiationMapper;
         this.logger = logger;
-        this.paymentValidator = paymentValidator;
-        this.transactionService = transactionService;
     }
 
     @Operation(summary = "Create Draft Dissolution Request")
@@ -222,45 +208,10 @@ public class  TransactionsDissolutionController {
     public void patchPaymentData(
             @PathVariable(COMPANY_NUMBER_KEY) final String companyNumber,
             @RequestAttribute(TRANSACTION_KEY) Transaction transaction,
-            @Valid @RequestBody final PaymentPatchRequest body
+            @Valid @RequestBody final PayByAccountRequest body
     ) {
+        var command = new PayByAccountCommand(transaction, companyNumber, body.getAccountNumber(), body.getPaidAt());
 
-        if (transaction.getStatus() == TransactionStatus.CLOSED) {
-            throw new ConflictException("Transaction is already closed");
-        }
-
-        DissolutionGetResponse dissolutionInfo = dissolutionService
-                .getByTransactionIdAndCompanyNumber(transaction.getId(), companyNumber)
-                .orElseThrow(NotFoundException::new);
-
-        if (dissolutionInfo.getDissolutionStatus() != DissolutionStatus.SUBMITTED) {
-            throw new BadRequestException("Dissolution status is not " + DissolutionStatus.SUBMITTED.getValue());
-        }
-
-        paymentValidator
-                .checkBusinessRules(body)
-                .ifPresent(error -> {
-                    throw new BadRequestException(error);
-                });
-
-        if (PaymentStatus.PAID.equals(body.getStatus())) {
-            try {
-                dissolutionService.handlePayment(body, transaction.getId(), companyNumber);
-            } catch (EmailSendException e) {
-                throw new InternalServerErrorException(e.getMessage());
-            } catch (DissolutionNotFoundException e) {
-                throw new NotFoundException();
-            }
-
-            if (PaymentMethod.ACCOUNT.equals(body.getPaymentMethod())) {
-                transactionService.removeCostsFromTransaction(transaction);
-            }
-        } else {
-            try {
-                dissolutionService.setPaymentReference(body.getPaymentReference(), transaction.getId(), companyNumber);
-            } catch (DissolutionNotFoundException e) {
-                throw new NotFoundException();
-            }
-        }
+        dissolutionService.handlePayByAccount(command);
     }
 }

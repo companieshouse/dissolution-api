@@ -40,8 +40,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.DisplayNameGenerator.ReplaceUnderscores;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.companieshouse.fixtures.FilingTestDataBuilder.aFiling;
@@ -237,7 +236,6 @@ class TransactionServiceTest {
     @DisplayName("PATCH /private/transactions/{transaction_id}")
     class PatchTransactionData {
 
-
         private static final String COMPANY_NUMBER = "12345678";
         private static final String COMPANY_NAME = "Some Company Ltd";
         private static final String SUBMISSION_URI = String.format(DISSOLUTION_BASE_URI_PATTERN, COMPANY_NUMBER, TRANSACTION_ID);
@@ -256,6 +254,7 @@ class TransactionServiceTest {
             when(privateTransactionResourceHandler.patch(eq(PATCH_TRANSACTION_URI), patchedTransactionCaptor.capture())).thenReturn(transactionsPatch);
             when(transactionsPatch.execute()).thenReturn(apiPatchResponse);
             when(apiPatchResponse.getStatusCode()).thenReturn(204);
+            when(transactionsPatch.queryParams(anyList())).thenReturn(transactionsPatch);
 
             transactionService.configureTransactionForDissolution(TRANSACTION_ID, transactionConfig);
 
@@ -277,6 +276,7 @@ class TransactionServiceTest {
             when(privateTransactionResourceHandler.patch(eq(PATCH_TRANSACTION_URI), any(Transaction.class))).thenReturn(transactionsPatch);
             when(transactionsPatch.execute()).thenReturn(apiPatchResponse);
             when(apiPatchResponse.getStatusCode()).thenReturn(500);
+            when(transactionsPatch.queryParams(anyList())).thenReturn(transactionsPatch);
 
             assertThrows(ServiceException.class, () -> transactionService.configureTransactionForDissolution(TRANSACTION_ID, transactionConfig));
         }
@@ -287,6 +287,7 @@ class TransactionServiceTest {
 
             when(privateTransactionResourceHandler.patch(eq(PATCH_TRANSACTION_URI), any(Transaction.class))).thenReturn(transactionsPatch);
             when(transactionsPatch.execute()).thenThrow(TransactionFixtures.generateApiErrorResponseException(404, "404 Not Found"));
+            when(transactionsPatch.queryParams(anyList())).thenReturn(transactionsPatch);
 
             final var exception = assertThrows(TransactionNotFoundException.class, () -> transactionService.configureTransactionForDissolution(TRANSACTION_ID, transactionConfig));
             assertThat(exception.getMessage(),
@@ -299,6 +300,7 @@ class TransactionServiceTest {
 
             when(privateTransactionResourceHandler.patch(eq(PATCH_TRANSACTION_URI), any(Transaction.class))).thenReturn(transactionsPatch);
             when(transactionsPatch.execute()).thenThrow(ApiErrorResponseException.fromIOException(new IOException("ERROR")));
+            when(transactionsPatch.queryParams(anyList())).thenReturn(transactionsPatch);
 
             assertThrows(ServiceException.class, () -> transactionService.configureTransactionForDissolution(TRANSACTION_ID, transactionConfig));
         }
@@ -309,6 +311,7 @@ class TransactionServiceTest {
 
             when(privateTransactionResourceHandler.patch(eq(PATCH_TRANSACTION_URI), any(Transaction.class))).thenReturn(transactionsPatch);
             when(transactionsPatch.execute()).thenThrow(new URIValidationException("ERROR"));
+            when(transactionsPatch.queryParams(anyList())).thenReturn(transactionsPatch);
 
             assertThrows(ServiceException.class, () -> transactionService.configureTransactionForDissolution(TRANSACTION_ID, transactionConfig));
         }
@@ -340,6 +343,7 @@ class TransactionServiceTest {
             when(privateTransactionResourceHandler.patch(eq(PATCH_TRANSACTION_URI), patchedTransactionCaptor.capture())).thenReturn(transactionsPatch);
             when(transactionsPatch.execute()).thenReturn(apiPatchResponse);
             when(apiPatchResponse.getStatusCode()).thenReturn(204);
+            when(transactionsPatch.queryParams(anyList())).thenReturn(transactionsPatch);
 
             transactionService.removeCostsFromTransaction(existingTransaction);
 
@@ -374,6 +378,7 @@ class TransactionServiceTest {
             when(internalApiClient.privateTransaction()).thenReturn(privateTransactionResourceHandler);
             when(privateTransactionResourceHandler.patch(eq(PATCH_TRANSACTION_URI), any(Transaction.class))).thenReturn(transactionsPatch);
             when(transactionsPatch.execute()).thenThrow(ApiErrorResponseException.fromIOException(new IOException("ERROR")));
+            when(transactionsPatch.queryParams(anyList())).thenReturn(transactionsPatch);
 
             assertThrows(ServiceException.class,
                     () -> transactionService.removeCostsFromTransaction(existingTransaction));

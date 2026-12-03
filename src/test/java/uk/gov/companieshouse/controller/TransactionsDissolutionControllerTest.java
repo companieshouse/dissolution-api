@@ -21,20 +21,33 @@ import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
 import uk.gov.companieshouse.api.util.security.EricConstants;
 import uk.gov.companieshouse.api.util.security.Permission;
-import uk.gov.companieshouse.exception.*;
-import uk.gov.companieshouse.fixtures.DissolutionGetResponseTestDataBuilder;
+import uk.gov.companieshouse.exception.ConflictException;
+import uk.gov.companieshouse.exception.DissolutionDirectorApprovalException;
+import uk.gov.companieshouse.exception.DissolutionInvalidSignatoriesException;
+import uk.gov.companieshouse.exception.DissolutionNotFoundException;
+import uk.gov.companieshouse.exception.DissolutionNotLinkedToTransactionException;
+import uk.gov.companieshouse.exception.DissolutionSignatoryNotFoundException;
+import uk.gov.companieshouse.exception.DissolutionUpdateSignatoryException;
+import uk.gov.companieshouse.exception.InvalidTransactionStateException;
+import uk.gov.companieshouse.exception.NotDissolutionApplicantException;
+import uk.gov.companieshouse.exception.NotFoundException;
+import uk.gov.companieshouse.exception.ServiceException;
+import uk.gov.companieshouse.exception.TransactionNotFoundException;
 import uk.gov.companieshouse.fixtures.PaymentFixtures;
 import uk.gov.companieshouse.fixtures.TransactionTestDataBuilder;
 import uk.gov.companieshouse.mapper.DissolutionInitiationMapper;
 import uk.gov.companieshouse.model.domain.CreateDraftDissolutionCommand;
+import uk.gov.companieshouse.model.domain.DissolutionDirectorApprovalCommand;
+import uk.gov.companieshouse.model.domain.PayByAccountCommand;
 import uk.gov.companieshouse.model.domain.ResendSignatoryNotificationCommand;
 import uk.gov.companieshouse.model.domain.UpdateSignatoryDetailsCommand;
-import uk.gov.companieshouse.model.domain.DissolutionDirectorApprovalCommand;
 import uk.gov.companieshouse.model.dto.companyprofile.CompanyProfile;
-import uk.gov.companieshouse.model.dto.dissolution.*;
-import uk.gov.companieshouse.model.dto.payment.PaymentPatchRequest;
-import uk.gov.companieshouse.model.enums.DissolutionStatus;
-import uk.gov.companieshouse.model.enums.PaymentStatus;
+import uk.gov.companieshouse.model.dto.dissolution.DissolutionCreateDraftResponse;
+import uk.gov.companieshouse.model.dto.dissolution.DissolutionDirectorPatchRequest;
+import uk.gov.companieshouse.model.dto.dissolution.DissolutionInitiationRequest;
+import uk.gov.companieshouse.model.dto.dissolution.DissolutionLinks;
+import uk.gov.companieshouse.model.dto.dissolution.DissolutionPatchRequest;
+import uk.gov.companieshouse.model.dto.dissolution.PayByAccountRequest;
 import uk.gov.companieshouse.service.CompanyProfileService;
 import uk.gov.companieshouse.service.TransactionService;
 import uk.gov.companieshouse.service.dissolution.DissolutionService;
@@ -42,23 +55,14 @@ import uk.gov.companieshouse.service.dissolution.validator.PaymentValidator;
 
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Optional;
 import java.util.stream.Stream;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.isA;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static uk.gov.companieshouse.fixtures.CompanyProfileFixtures.generateCompanyProfile;
 import static uk.gov.companieshouse.fixtures.DirectorRequestTestDataBuilder.aDirectorRequest;
 import static uk.gov.companieshouse.fixtures.DissolutionDirectorPatchRequestTestDataBuilder.aDissolutionDirectorPatchRequest;
@@ -867,21 +871,17 @@ class TransactionsDissolutionControllerTest {
     @Nested
     @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
     class patchTransactionWhenPayByAccount {
-        private PaymentPatchRequest patchRequest;
+        private PayByAccountRequest patchRequest;
+        private PayByAccountCommand command;
 
         @BeforeEach
         void setUp() {
-            patchRequest = PaymentFixtures.generatePayByAccountPatchRequest();
+            patchRequest = PaymentFixtures.generatePayByAccountRequest();
+            command = new PayByAccountCommand(transaction, COMPANY_NUMBER, patchRequest.getAccountNumber(), patchRequest.getPaidAt());
         }
 
         @Test
         void when_a_dissolution_has_associated_transaction_then_patch_transaction_payment_removes_costs_from_the_transaction() throws Exception {
-            final DissolutionGetResponse dissolutionGetResponse = DissolutionGetResponseTestDataBuilder.aDissolutionGetResponse()
-                    .withDissolutionStatus(DissolutionStatus.SUBMITTED)
-                    .build();
-
-            when(dissolutionService.getByTransactionIdAndCompanyNumber(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(Optional.of(dissolutionGetResponse));
-
             mockMvc
                     .perform(patch(DISSOLUTION_PAYMENT_URI, COMPANY_NUMBER, TRANSACTION_ID)
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
@@ -890,12 +890,13 @@ class TransactionsDissolutionControllerTest {
                         .content(asJsonString(patchRequest)))
                     .andExpect(status().isNoContent());
 
-            verify(transactionService, times(1)).removeCostsFromTransaction(transaction);
+            verify(dissolutionService, times(1)).handlePayByAccount(command);
         }
 
         @Test
         void when_the_transaction_is_already_closed_then_patch_transaction_payment_returns_conflict() throws Exception {
-            transaction.setStatus(TransactionStatus.CLOSED);
+            doThrow(new InvalidTransactionStateException("Transaction status CLOSED does not match expected status OPEN, CLOSED_PENDING_PAYMENT"))
+                    .when(dissolutionService).handlePayByAccount(any());
 
             mockMvc
                     .perform(patch(DISSOLUTION_PAYMENT_URI, COMPANY_NUMBER, TRANSACTION_ID)
@@ -905,14 +906,13 @@ class TransactionsDissolutionControllerTest {
                             .content(asJsonString(patchRequest)))
                     .andExpect(status().isConflict());
 
-            verify(dissolutionService, never()).getByTransactionIdAndCompanyNumber(anyString(), anyString());
-            verify(transactionService, never()).removeCostsFromTransaction(any());
+            verify(dissolutionService, times(1)).handlePayByAccount(command);
         }
 
         @Test
         void when_no_dissolution_is_found_for_the_transaction_then_patch_transaction_payment_returns_not_found() throws Exception {
-            when(dissolutionService.getByTransactionIdAndCompanyNumber(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(Optional.empty());
-
+            doThrow(new DissolutionNotFoundException("Dissolution not found"))
+                    .when(dissolutionService).handlePayByAccount(any());
             mockMvc
                     .perform(patch(DISSOLUTION_PAYMENT_URI, COMPANY_NUMBER, TRANSACTION_ID)
                             .contentType(MediaType.APPLICATION_JSON_VALUE)
@@ -921,16 +921,13 @@ class TransactionsDissolutionControllerTest {
                             .content(asJsonString(patchRequest)))
                     .andExpect(status().isNotFound());
 
-            verify(transactionService, never()).removeCostsFromTransaction(transaction);
+            verify(dissolutionService, times(1)).handlePayByAccount(command);
         }
 
         @Test
-        void when_the_dissolution_status_is_not_submitted_then_patch_transaction_payment_returns_bad_request() throws Exception {
-            final DissolutionGetResponse dissolutionGetResponse = DissolutionGetResponseTestDataBuilder.aDissolutionGetResponse()
-                    .withDissolutionStatus(DissolutionStatus.PENDING)
-                    .build();
-
-            when(dissolutionService.getByTransactionIdAndCompanyNumber(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(Optional.of(dissolutionGetResponse));
+        void when_a_dissolution_does_not_have_associated_transaction_then_patch_transaction_payment_throws_BadRequestException() throws Exception {
+            doThrow(new DissolutionNotLinkedToTransactionException("Dissolution is not linked to transaction"))
+                    .when(dissolutionService).handlePayByAccount(any());
 
             mockMvc
                     .perform(patch(DISSOLUTION_PAYMENT_URI, COMPANY_NUMBER, TRANSACTION_ID)
@@ -940,28 +937,13 @@ class TransactionsDissolutionControllerTest {
                             .content(asJsonString(patchRequest)))
                     .andExpect(status().isBadRequest());
 
-            verify(transactionService, never()).removeCostsFromTransaction(transaction);
-        }
-
-        @Test
-        void when_a_dissolution_does_not_have_associated_transaction_then_patch_transaction_payment_throws_NotFoundException() throws Exception {
-            when(dissolutionService.getByTransactionIdAndCompanyNumber(TRANSACTION_ID, COMPANY_NUMBER)).thenThrow(NotFoundException.class);
-
-            mockMvc
-                    .perform(patch(DISSOLUTION_PAYMENT_URI, COMPANY_NUMBER, TRANSACTION_ID)
-                            .contentType(MediaType.APPLICATION_JSON_VALUE)
-                            .headers(createHttpHeaders())
-                            .requestAttr(TRANSACTION_KEY, transaction)
-                            .content(asJsonString(patchRequest)))
-                    .andExpect(status().isNotFound());
-
-            verify(transactionService, never()).removeCostsFromTransaction(transaction);
+            verify(dissolutionService, times(1)).handlePayByAccount(command);
         }
 
         @Test
         void when_an_unexpected_exception_is_thrown_then_patch_transaction_payment_returns_internal_server_error() throws Exception {
-            when(dissolutionService.getByTransactionIdAndCompanyNumber(TRANSACTION_ID, COMPANY_NUMBER)).thenThrow(ServiceException.class);
-
+            doThrow(new ServiceException("Unknown server error"))
+                    .when(dissolutionService).handlePayByAccount(any());
             mockMvc
                     .perform(patch(DISSOLUTION_PAYMENT_URI, COMPANY_NUMBER, TRANSACTION_ID)
                             .contentType(MediaType.APPLICATION_JSON_VALUE)
@@ -970,56 +952,7 @@ class TransactionsDissolutionControllerTest {
                             .content(asJsonString(patchRequest)))
                     .andExpect(status().isInternalServerError());
 
-            verify(transactionService, never()).removeCostsFromTransaction(transaction);
-        }
-
-        @Test
-        void when_the_payment_has_failed_then_patch_transaction_payment_sets_payment_reference_instead_of_handling_payment() throws Exception {
-            final PaymentPatchRequest failedPatchRequest = PaymentFixtures.generatePaymentPatchRequest();
-            failedPatchRequest.setStatus(PaymentStatus.FAILED);
-
-            final DissolutionGetResponse dissolutionGetResponse = DissolutionGetResponseTestDataBuilder.aDissolutionGetResponse()
-                    .withDissolutionStatus(DissolutionStatus.SUBMITTED)
-                    .build();
-
-            when(dissolutionService.getByTransactionIdAndCompanyNumber(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(Optional.of(dissolutionGetResponse));
-
-            mockMvc
-                    .perform(patch(DISSOLUTION_PAYMENT_URI, COMPANY_NUMBER, TRANSACTION_ID)
-                            .contentType(MediaType.APPLICATION_JSON_VALUE)
-                            .headers(createHttpHeaders())
-                            .requestAttr(TRANSACTION_KEY, transaction)
-                            .content(asJsonString(failedPatchRequest)))
-                    .andExpect(status().isNoContent());
-
-            verify(dissolutionService, times(1)).setPaymentReference(failedPatchRequest.getPaymentReference(), TRANSACTION_ID, COMPANY_NUMBER);
-            verify(dissolutionService, never()).handlePayment(any(PaymentPatchRequest.class), anyString(), anyString());
-            verify(transactionService, never()).removeCostsFromTransaction(transaction);
-        }
-
-        @Test
-        void when_setting_the_payment_reference_and_no_dissolution_is_found_then_patch_transaction_payment_returns_not_found() throws Exception {
-            final PaymentPatchRequest cancelledPatchRequest = PaymentFixtures.generatePaymentPatchRequest();
-            cancelledPatchRequest.setStatus(PaymentStatus.CANCELLED);
-
-            final DissolutionGetResponse dissolutionGetResponse = DissolutionGetResponseTestDataBuilder.aDissolutionGetResponse()
-                    .withDissolutionStatus(DissolutionStatus.SUBMITTED)
-                    .build();
-
-            when(dissolutionService.getByTransactionIdAndCompanyNumber(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(Optional.of(dissolutionGetResponse));
-            doThrow(new DissolutionNotFoundException("Dissolution not found"))
-                    .when(dissolutionService)
-                    .setPaymentReference(cancelledPatchRequest.getPaymentReference(), TRANSACTION_ID, COMPANY_NUMBER);
-
-            mockMvc
-                    .perform(patch(DISSOLUTION_PAYMENT_URI, COMPANY_NUMBER, TRANSACTION_ID)
-                            .contentType(MediaType.APPLICATION_JSON_VALUE)
-                            .headers(createHttpHeaders())
-                            .requestAttr(TRANSACTION_KEY, transaction)
-                            .content(asJsonString(cancelledPatchRequest)))
-                    .andExpect(status().isNotFound());
-
-            verify(transactionService, never()).removeCostsFromTransaction(transaction);
+            verify(dissolutionService, times(1)).handlePayByAccount(command);
         }
     }
 

@@ -3,6 +3,7 @@ package uk.gov.companieshouse.fixtures;
 import org.jspecify.annotations.NonNull;
 import uk.gov.companieshouse.model.db.payment.PaymentInformation;
 import uk.gov.companieshouse.model.db.payment.RefundInformation;
+import uk.gov.companieshouse.model.dto.dissolution.PayByAccountRequest;
 import uk.gov.companieshouse.model.dto.payment.PaymentDescriptionValues;
 import uk.gov.companieshouse.model.dto.payment.PaymentGetResponse;
 import uk.gov.companieshouse.model.dto.payment.PaymentItem;
@@ -16,6 +17,7 @@ import uk.gov.companieshouse.model.enums.PaymentStatus;
 import uk.gov.companieshouse.model.enums.RefundStatus;
 
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -64,17 +66,6 @@ public class PaymentFixtures {
         return paymentPatchRequest;
     }
 
-    public static PaymentPatchRequest generatePayByAccountPatchRequest() {
-        PaymentPatchRequest paymentPatchRequest = new PaymentPatchRequest();
-
-        paymentPatchRequest.setPaidAt(Timestamp.valueOf(LocalDateTime.now()));
-        paymentPatchRequest.setStatus(PaymentStatus.PAID);
-        paymentPatchRequest.setPaymentMethod(PaymentMethod.ACCOUNT);
-        paymentPatchRequest.setAccountNumber("123456789");
-
-        return paymentPatchRequest;
-    }
-
     public static PaymentInformation generatePaymentInformation() {
         PaymentInformation paymentInformation = new PaymentInformation();
 
@@ -112,5 +103,14 @@ public class PaymentFixtures {
         refundInformation.setRefundId("GTY890");
 
         return refundInformation;
+    }
+
+    public static PayByAccountRequest generatePayByAccountRequest() {
+        PayByAccountRequest request = new PayByAccountRequest();
+
+        request.setPaidAt(Timestamp.valueOf(LocalDate.of(2022, 1, 1).atStartOfDay()));
+        request.setAccountNumber("12345678");
+
+        return request;
     }
 }

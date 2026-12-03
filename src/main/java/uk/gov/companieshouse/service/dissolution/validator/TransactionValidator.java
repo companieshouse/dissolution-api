@@ -8,16 +8,15 @@ import uk.gov.companieshouse.exception.InvalidTransactionStateException;
 import uk.gov.companieshouse.model.db.dissolution.Dissolution;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
-import static uk.gov.companieshouse.model.Constants.FILING_KIND_DS01;
-import static uk.gov.companieshouse.model.Constants.FILING_KIND_LLDS01;
-import static uk.gov.companieshouse.model.Constants.LINK_RESOURCE;
-import static uk.gov.companieshouse.model.Constants.DISSOLUTION_BASE_URI_PATTERN;
+import static uk.gov.companieshouse.model.Constants.*;
 
 public class TransactionValidator {
     private static final Set<String> DISSOLUTION_FILING_KINDS = Set.of(FILING_KIND_DS01, FILING_KIND_LLDS01);
@@ -33,10 +32,14 @@ public class TransactionValidator {
         return new TransactionValidator(Objects.requireNonNull(transaction, "valid transaction required to validate"));
     }
 
-    public TransactionValidator hasStatus(TransactionStatus transactionStatus) {
+    public TransactionValidator hasStatus(TransactionStatus... transactionStatuses) {
+        final Set<TransactionStatus> statuses = Set.copyOf(Arrays.asList(transactionStatuses));
+        final String expected = statuses.stream()
+                .map(Enum::toString)
+                .collect(Collectors.joining(", "));
         return addRule(tx -> {
-            if (!transactionStatus.equals(tx.getStatus())) {
-                throw new InvalidTransactionStateException(String.format("Transaction status %s does not match expected status %s", tx.getStatus(), transactionStatus));
+            if (!statuses.contains(tx.getStatus())) {
+                throw new InvalidTransactionStateException(String.format("Transaction status %s does not match expected status %s", tx.getStatus(), expected));
             }
         });
     }

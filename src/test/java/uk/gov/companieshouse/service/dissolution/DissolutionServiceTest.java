@@ -20,13 +20,15 @@ import uk.gov.companieshouse.exception.DissolutionInvalidSignatoriesException;
 import uk.gov.companieshouse.exception.DissolutionNotFoundException;
 import uk.gov.companieshouse.exception.DissolutionNotLinkedToTransactionException;
 import uk.gov.companieshouse.exception.DissolutionSignatoryNotFoundException;
-import uk.gov.companieshouse.exception.NotDissolutionApplicantException;
 import uk.gov.companieshouse.exception.InvalidTransactionStateException;
+import uk.gov.companieshouse.exception.NotDissolutionApplicantException;
 import uk.gov.companieshouse.exception.NotFoundException;
 import uk.gov.companieshouse.exception.ServiceException;
 import uk.gov.companieshouse.fixtures.CompanyProfileFixtures;
 import uk.gov.companieshouse.fixtures.DissolutionFixtures;
+import uk.gov.companieshouse.fixtures.PaymentFixtures;
 import uk.gov.companieshouse.fixtures.TransactionFixtures;
+import uk.gov.companieshouse.fixtures.TransactionTestDataBuilder;
 import uk.gov.companieshouse.logging.Logger;
 import uk.gov.companieshouse.mapper.DissolutionRequestMapper;
 import uk.gov.companieshouse.mapper.DissolutionResponseMapper;
@@ -38,6 +40,7 @@ import uk.gov.companieshouse.model.db.dissolution.DissolutionDirector;
 import uk.gov.companieshouse.model.db.payment.PaymentInformation;
 import uk.gov.companieshouse.model.domain.CreateDraftDissolutionCommand;
 import uk.gov.companieshouse.model.domain.DissolutionDirectorApprovalCommand;
+import uk.gov.companieshouse.model.domain.PayByAccountCommand;
 import uk.gov.companieshouse.model.domain.ResendSignatoryNotificationCommand;
 import uk.gov.companieshouse.model.domain.UpdateSignatoryDetailsCommand;
 import uk.gov.companieshouse.model.dto.companyofficers.CompanyOfficer;
@@ -50,8 +53,11 @@ import uk.gov.companieshouse.model.dto.dissolution.DissolutionGetResponse;
 import uk.gov.companieshouse.model.dto.dissolution.DissolutionLinks;
 import uk.gov.companieshouse.model.dto.dissolution.DissolutionPatchRequest;
 import uk.gov.companieshouse.model.dto.dissolution.DissolutionPatchResponse;
+import uk.gov.companieshouse.model.dto.dissolution.PayByAccountRequest;
 import uk.gov.companieshouse.model.dto.payment.PaymentPatchRequest;
 import uk.gov.companieshouse.model.enums.ApplicationStatus;
+import uk.gov.companieshouse.model.enums.DissolutionStatus;
+import uk.gov.companieshouse.model.enums.PaymentMethod;
 import uk.gov.companieshouse.repository.DissolutionRepository;
 import uk.gov.companieshouse.service.CompanyOfficerService;
 import uk.gov.companieshouse.service.TransactionService;
@@ -69,18 +75,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.DisplayNameGenerator.ReplaceUnderscores;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 import static uk.gov.companieshouse.api.model.transaction.TransactionStatus.CLOSED;
 import static uk.gov.companieshouse.api.model.transaction.TransactionStatus.OPEN;
 import static uk.gov.companieshouse.fixtures.CompanyOfficerFixtures.generateCompanyOfficer;
@@ -98,9 +96,7 @@ import static uk.gov.companieshouse.fixtures.TransactionFixtures.generateTransac
 import static uk.gov.companieshouse.fixtures.TransactionTestDataBuilder.aTransaction;
 import static uk.gov.companieshouse.model.Constants.DISSOLUTION_BASE_URI_PATTERN;
 import static uk.gov.companieshouse.model.Constants.FILING_KIND_DS01;
-import static uk.gov.companieshouse.model.enums.DissolutionStatus.DRAFT;
-import static uk.gov.companieshouse.model.enums.DissolutionStatus.PENDING;
-import static uk.gov.companieshouse.model.enums.DissolutionStatus.SUBMITTED;
+import static uk.gov.companieshouse.model.enums.DissolutionStatus.*;
 
 @ExtendWith(MockitoExtension.class)
 class DissolutionServiceTest {
@@ -272,25 +268,6 @@ class DissolutionServiceTest {
         dissolutionService.handlePayment(data, APPLICATION_REFERENCE);
 
         verify(patcher).handlePayment(data, APPLICATION_REFERENCE);
-    }
-
-    @Test
-    void handlePayment_forTransactionModelDissolution_delegatesToPatcher() throws DissolutionNotFoundException {
-        PaymentPatchRequest data = generatePaymentPatchRequest();
-
-        dissolutionService.handlePayment(data, TRANSACTION_ID, COMPANY_NUMBER);
-
-        verify(patcher, times(1)).handlePayment(data, TRANSACTION_ID, COMPANY_NUMBER);
-    }
-
-    @Test
-    void handlePayment_forTransactionModelDissolution_whenPatcherThrowsDissolutionNotFoundException_propagatesException() throws DissolutionNotFoundException {
-        PaymentPatchRequest data = generatePaymentPatchRequest();
-
-        doThrow(new DissolutionNotFoundException("not found")).when(patcher).handlePayment(data, TRANSACTION_ID, COMPANY_NUMBER);
-
-        assertThrows(DissolutionNotFoundException.class,
-                () -> dissolutionService.handlePayment(data, TRANSACTION_ID, COMPANY_NUMBER));
     }
 
     @Test
@@ -1345,6 +1322,83 @@ class DissolutionServiceTest {
                             "Transaction tx-id-123 is not linked to a dissolution for company 123456"
                     )
             );
+        }
+    }
+
+    @Nested
+    @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+    class HandlePayByAccount {
+
+        private Transaction transaction;
+        private PayByAccountRequest patchRequest;
+        private PayByAccountCommand command;
+        private static final String OTHER_COMPANY_NUMBER = "87654321";
+
+        @BeforeEach
+        void setUp(){
+            transaction = TransactionTestDataBuilder.aTransaction().withStatus(TransactionStatus.OPEN).withCompanyNumber(COMPANY_NUMBER).withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_DS01, COMPANY_NUMBER)).build();
+            patchRequest =  PaymentFixtures.generatePayByAccountRequest();
+            command = new PayByAccountCommand(transaction, COMPANY_NUMBER, patchRequest.getAccountNumber(), patchRequest.getPaidAt());
+        }
+
+        @Test
+        void when_dissolution_is_not_found_exception_is_thrown_in_handlePayByAccount() {
+
+            when(repository.findFirstByCompanyNumberAndStatusOrderBySubmittedAtDesc(COMPANY_NUMBER, DissolutionStatus.SUBMITTED)).thenThrow(DissolutionNotFoundException.class);
+
+            assertThatThrownBy(() -> dissolutionService.handlePayByAccount(command)).isInstanceOf(DissolutionNotFoundException.class);
+        }
+
+        @Test
+        void when_transaction_status_is_closed_exception_is_thrown_in_handlePayByAccount() {
+
+            transaction.setStatus(TransactionStatus.CLOSED);
+
+            var dissolution = DissolutionFixtures.generateDissolution();
+
+            when(repository.findFirstByCompanyNumberAndStatusOrderBySubmittedAtDesc(COMPANY_NUMBER, DissolutionStatus.SUBMITTED)).thenReturn(Optional.of(dissolution));
+
+            assertThatThrownBy(() -> dissolutionService.handlePayByAccount(command)).isInstanceOf(InvalidTransactionStateException.class);
+        }
+
+        @Test
+        void when_company_number_is_not_associated_with_transaction_exception_is_thrown_in_handlePayByAccount() {
+
+            transaction.setCompanyNumber(OTHER_COMPANY_NUMBER);
+
+            var dissolution = DissolutionFixtures.generateDissolution();
+
+            when(repository.findFirstByCompanyNumberAndStatusOrderBySubmittedAtDesc(COMPANY_NUMBER, DissolutionStatus.SUBMITTED)).thenReturn(Optional.of(dissolution));
+
+            assertThatThrownBy(() -> dissolutionService.handlePayByAccount(command)).isInstanceOf(InvalidTransactionStateException.class);
+        }
+
+        @Test
+        void when_dissolution_is_not_linked_to_Transaction_exception_is_thrown_in_handlePayByAccount() {
+
+            var dissolution = DissolutionFixtures.generateDissolution();
+
+            when(repository.findFirstByCompanyNumberAndStatusOrderBySubmittedAtDesc(COMPANY_NUMBER, DissolutionStatus.SUBMITTED)).thenReturn(Optional.of(dissolution));
+
+            assertThatThrownBy(() -> dissolutionService.handlePayByAccount(command)).isInstanceOf(DissolutionNotLinkedToTransactionException.class);
+        }
+
+        @Test
+        void when_dissolution_is_linked_and_transaction_is_validated_payment_info_is_saved_and_costs_is_removed_from_transaction_in_handlePayByAccount() {
+
+            var dissolution = DissolutionFixtures.generateDissolution();
+            dissolution.setTransactionId(TRANSACTION_ID);
+
+            when(repository.findFirstByCompanyNumberAndStatusOrderBySubmittedAtDesc(COMPANY_NUMBER, DissolutionStatus.SUBMITTED)).thenReturn(Optional.of(dissolution));
+
+            dissolutionService.handlePayByAccount(command);
+
+            verify(repository).save(dissolutionCaptor.capture());
+            var savedPaymentInfo = dissolutionCaptor.getValue().getPaymentInformation();
+            assertThat(savedPaymentInfo.getMethod()).isEqualTo(PaymentMethod.ACCOUNT);
+            assertThat(savedPaymentInfo.getAccountNumber()).isEqualTo(command.accountNumber());
+            assertThat(savedPaymentInfo.getDateTime()).isEqualTo(command.paidAt().toLocalDateTime());
+            verify(transactionService, times(1)).removeCostsFromTransaction(transaction);
         }
     }
 }
