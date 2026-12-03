@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 import static uk.gov.companieshouse.fixtures.DirectorApprovalTestDataBuilder.aDirectorApproval;
 import static uk.gov.companieshouse.fixtures.DissolutionDirectorTestDataBuilder.aDissolutionDirector;
 import static uk.gov.companieshouse.fixtures.DissolutionTestDataBuilder.aDissolution;
+import static uk.gov.companieshouse.util.DateTimeGenerator.generateCurrentDateTime;
 
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import java.io.ByteArrayInputStream;
@@ -115,7 +116,7 @@ class SubmitIT extends AbstractIntegrationTest {
     void failedChipsSubmissionAtRetryLimitMarksDissolutionFailedAndSendsEmail() {
         stubChips(200, 500);
         stubCertificate();
-        mongoTemplate.insert(pendingDissolution(LocalDateTime.now().minusHours(1), 1));
+        mongoTemplate.insert(pendingDissolution(generateCurrentDateTime().minusHours(1), 1));
 
         HttpStatusCode status = postSubmit(ericApiKeyHeaders());
 
@@ -132,7 +133,7 @@ class SubmitIT extends AbstractIntegrationTest {
     void failedChipsSubmissionBelowRetryLimitKeepsDissolutionPendingWithoutEmail() {
         stubChips(200, 500);
         stubCertificate();
-        mongoTemplate.insert(pendingDissolution(LocalDateTime.now().minusHours(1), 0));
+        mongoTemplate.insert(pendingDissolution(generateCurrentDateTime().minusHours(1), 0));
 
         HttpStatusCode status = postSubmit(ericApiKeyHeaders());
 
@@ -146,7 +147,7 @@ class SubmitIT extends AbstractIntegrationTest {
 
     @Test
     void recentlyAttemptedDissolutionIsNotResubmittedUntilRetryDelayElapses() {
-        LocalDateTime attemptedAt = LocalDateTime.now().minusMinutes(5);
+        LocalDateTime attemptedAt = generateCurrentDateTime().minusMinutes(5);
         stubChips(200, 200);
         mongoTemplate.insert(pendingDissolution(attemptedAt, 1));
 
