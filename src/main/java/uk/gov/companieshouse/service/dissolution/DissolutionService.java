@@ -107,10 +107,6 @@ public class DissolutionService {
         patcher.setPaymentReference(paymentReference, applicationReference);
     }
 
-    public void setPaymentReference(String paymentReference, String transactionId, String companyNumber) throws DissolutionNotFoundException {
-        patcher.setPaymentReference(paymentReference, transactionId, companyNumber);
-    }
-
     public boolean doesDissolutionRequestExistForCompanyByCompanyNumber(String companyNumber) {
         return repository.findByCompanyNumber(companyNumber).isPresent();
     }

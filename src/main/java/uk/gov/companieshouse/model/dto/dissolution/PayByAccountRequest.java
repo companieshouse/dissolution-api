@@ -2,11 +2,13 @@ package uk.gov.companieshouse.model.dto.dissolution;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 import java.sql.Timestamp;
 
 public class PayByAccountRequest {
 
+    @NotNull
     @JsonProperty("paid_at")
     private Timestamp paidAt;
 

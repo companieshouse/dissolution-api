@@ -7,9 +7,9 @@ import uk.gov.companieshouse.api.handler.exception.URIValidationException;
 import uk.gov.companieshouse.api.model.transaction.Resource;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionPayment;
-import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
 import uk.gov.companieshouse.api.request.QueryParam;
 import uk.gov.companieshouse.client.ApiClientProvider;
+import uk.gov.companieshouse.exception.InternalServerErrorException;
 import uk.gov.companieshouse.exception.ServiceException;
 import uk.gov.companieshouse.exception.TransactionNotFoundException;
 import uk.gov.companieshouse.model.Constants;
@@ -96,7 +96,8 @@ public class TransactionService {
 
     public void removeCostsFromTransaction(Transaction existingTransaction) {
         if (Objects.isNull(existingTransaction.getResources())) {
-            return;
+                throw new InternalServerErrorException(
+                        String.format("Transaction %s has no resources, cannot remove costs", existingTransaction.getId()));
         }
 
         Map<String, Resource> updatedResources = existingTransaction.getResources().entrySet().stream()
@@ -108,7 +109,6 @@ public class TransactionService {
         var transaction = new Transaction();
         transaction.setId(existingTransaction.getId());
         transaction.setResources(updatedResources);
-        transaction.setStatus(TransactionStatus.CLOSED);
 
         patchTransaction(transaction, true);
     }

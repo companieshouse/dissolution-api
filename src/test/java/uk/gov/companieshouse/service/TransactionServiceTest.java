@@ -27,6 +27,7 @@ import uk.gov.companieshouse.api.model.transaction.TransactionPayment;
 import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
 import uk.gov.companieshouse.fixtures.TransactionResourceTestDataBuilder.Link;
 import uk.gov.companieshouse.client.ApiClientProvider;
+import uk.gov.companieshouse.exception.InternalServerErrorException;
 import uk.gov.companieshouse.exception.ServiceException;
 import uk.gov.companieshouse.exception.TransactionNotFoundException;
 import uk.gov.companieshouse.fixtures.TransactionFixtures;
@@ -355,12 +356,13 @@ class TransactionServiceTest {
         }
 
         @Test
-        void when_transaction_has_no_resources_no_api_client_call() {
+        void when_transaction_has_no_resources_internalServerErrorException_is_thrown() {
             var existingTransaction = aTransaction()
                     .withStatus(TransactionStatus.OPEN)
                     .build();
 
-            transactionService.removeCostsFromTransaction(existingTransaction);
+            assertThrows(InternalServerErrorException.class,
+                    () -> transactionService.removeCostsFromTransaction(existingTransaction));
 
             verifyNoInteractions(apiClientProvider, internalApiClient, privateTransactionResourceHandler);
         }

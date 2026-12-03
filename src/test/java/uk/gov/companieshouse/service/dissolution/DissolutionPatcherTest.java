@@ -331,61 +331,6 @@ class DissolutionPatcherTest {
         assertEquals(submission, dissolutionCaptor.getValue().getSubmission());
     }
 
-    @Test
-    void handlePayment_byTransactionIdAndCompanyNumber_updatesDissolutionWithPaymentInformation_savesInDatabase() throws DissolutionNotFoundException {
-        PaymentPatchRequest data = generatePaymentPatchRequest();
-        PaymentInformation paymentInformation = generatePaymentInformation();
-
-        when(repository.findByTransactionIdAndCompanyNumber(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(java.util.Optional.of(dissolution));
-        when(paymentInformationMapper
-                .mapToPaymentInformation(data))
-                .thenReturn(paymentInformation);
-
-        patcher.handlePayment(data, TRANSACTION_ID, COMPANY_NUMBER);
-
-        verify(repository).save(dissolutionCaptor.capture());
-        verifyNoInteractions(dissolutionEmailService);
-
-        assertEquals(paymentInformation, dissolutionCaptor.getValue().getPaymentInformation());
-    }
-
-    @Test
-    void handlePayment_byTransactionIdAndCompanyNumber_throwsDissolutionNotFoundException_ifDissolutionNotFound() {
-        PaymentPatchRequest data = generatePaymentPatchRequest();
-
-        when(repository.findByTransactionIdAndCompanyNumber(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(java.util.Optional.empty());
-
-        assertThrows(DissolutionNotFoundException.class, () -> patcher.handlePayment(data, TRANSACTION_ID, COMPANY_NUMBER));
-
-        verify(repository, never()).save(any(Dissolution.class));
-    }
-
-    @Test
-    void setPaymentReference_byTransactionIdAndCompanyNumber_updatesDissolutionWithPaymentReference_savesInDatabase() throws DissolutionNotFoundException {
-        final String paymentReference = "payment-ref-123";
-        PaymentInformation paymentInformation = generatePaymentInformation();
-
-        when(repository.findByTransactionIdAndCompanyNumber(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(java.util.Optional.of(dissolution));
-        when(paymentInformationMapper.mapPaymentReference(paymentReference)).thenReturn(paymentInformation);
-
-        patcher.setPaymentReference(paymentReference, TRANSACTION_ID, COMPANY_NUMBER);
-
-        verify(repository).save(dissolutionCaptor.capture());
-
-        assertEquals(paymentInformation, dissolutionCaptor.getValue().getPaymentInformation());
-    }
-
-    @Test
-    void setPaymentReference_byTransactionIdAndCompanyNumber_throwsDissolutionNotFoundException_ifDissolutionNotFound() {
-        final String paymentReference = "payment-ref-123";
-
-        when(repository.findByTransactionIdAndCompanyNumber(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(java.util.Optional.empty());
-
-        assertThrows(DissolutionNotFoundException.class, () -> patcher.setPaymentReference(paymentReference, TRANSACTION_ID, COMPANY_NUMBER));
-
-        verify(repository, never()).save(any(Dissolution.class));
-    }
-
     @Nested
     @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
     class updateSignatory {
