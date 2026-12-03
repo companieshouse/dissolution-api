@@ -12,6 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.companieshouse.model.Constants.FILING_KIND_DS01;
 import static uk.gov.companieshouse.model.Constants.HEADER_ERIC_REQUEST_ID;
 
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -24,7 +25,6 @@ import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
 import uk.gov.companieshouse.api.util.security.EricConstants;
 import uk.gov.companieshouse.api.util.security.Permission;
 import uk.gov.companieshouse.fixtures.CreatedByTestDataBuilder;
-import uk.gov.companieshouse.fixtures.DissolutionDirectorPatchRequestTestDataBuilder;
 import uk.gov.companieshouse.fixtures.DissolutionDirectorTestDataBuilder;
 import uk.gov.companieshouse.fixtures.DissolutionTestDataBuilder;
 import uk.gov.companieshouse.fixtures.TransactionFixtures;
@@ -32,20 +32,20 @@ import uk.gov.companieshouse.fixtures.TransactionTestDataBuilder;
 import uk.gov.companieshouse.model.db.dissolution.Dissolution;
 import uk.gov.companieshouse.model.db.dissolution.DissolutionDirector;
 import uk.gov.companieshouse.model.enums.DissolutionStatus;
-import uk.gov.companieshouse.model.dto.dissolution.DissolutionDirectorPatchRequest;
 
-class DissolutionDirectorIT extends AbstractIntegrationTest {
+class DissolutionSignatoriesIT extends AbstractIntegrationTest {
 
     private static final String COMPANY_NUMBER = "12345678";
     private static final String TRANSACTION_ID = TransactionFixtures.TRANSACTION_ID;
     private static final String OFFICER_ID = "abc123";
     private static final String OFFICER_EMAIL = "john@doe.com";
     private static final String APPLICANT_USER_ID = "user123";
-    private static final String DIRECTOR_PATH = "/dissolution-request/{companyNumber}/directors/{directorId}";
     private static final String SIGNATORY_NAME = "Jane Doe";
     private static final String SIGNATORY_EMAIL = "new.signatory@example.com";
-    private static final String UNKNOWN_EMAIL = "unknown@new.com";
+    private static final String UNKNOWN_OFFICER_ID = "unknown-officer";
+    private static final String OTHER_COMPANY_NUMBER = "99999";
 
+    private static final String SIGNATORY_PATH = "/company/{companyNumber}/transactions/{transactionId}/dissolution/signatories/{officerId}";
     private static final String TRANSACTION_URI = "/transactions/" + TRANSACTION_ID;
     private static final String SEND_EMAIL_URI = "/send-email";
 
@@ -60,17 +60,12 @@ class DissolutionDirectorIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void patchDirectorUpdatesDetailsAndSendsSignatoryEmail() {
-        insertDissolution(aDissolution().withOnlyDirector(signatory().withEmail("john@doe.com")));
+    void patchSignatoryUpdatesDetailsAndSendsSignatoryEmail() {
+        insertDissolution(aDissolution().withOnlyDirector(signatory().withEmail(OFFICER_EMAIL)));
 
-        authorisedPatch(COMPANY_NUMBER, OFFICER_ID, aDissolutionDirectorPatchRequest()
-                .withEmail(SIGNATORY_EMAIL)
-                .withOnBehalfName(SIGNATORY_NAME)
-                .build())
+        authorisedPatch(COMPANY_NUMBER, OFFICER_ID, Map.of("email", SIGNATORY_EMAIL, "on_behalf_name", SIGNATORY_NAME))
                 .exchange()
-                .expectStatus().isOk()
-                .expectBody()
-                .jsonPath("$.links.self").isEqualTo("/dissolution-request/" + COMPANY_NUMBER);
+                .expectStatus().isOk();
 
         final DissolutionDirector saved = findOnlyDirector();
         assertThat(saved.getEmail()).isEqualTo(SIGNATORY_EMAIL);
@@ -80,15 +75,12 @@ class DissolutionDirectorIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void patchDirectorWithUnchangedDetailsReturnsOkWithoutSendingEmail() {
+    void patchSignatoryWithUnchangedDetailsReturnsOkWithoutSendingEmail() {
         insertDissolution(aDissolution().withOnlyDirector(signatory()
                 .withEmail(OFFICER_EMAIL)
                 .withOnBehalfName(SIGNATORY_NAME)));
 
-        authorisedPatch(COMPANY_NUMBER, OFFICER_ID, aDissolutionDirectorPatchRequest()
-                .withEmail(OFFICER_EMAIL)
-                .withOnBehalfName(SIGNATORY_NAME)
-                .build())
+        authorisedPatch(COMPANY_NUMBER, OFFICER_ID, Map.of("email", OFFICER_EMAIL, "on_behalf_name", SIGNATORY_NAME))
                 .exchange()
                 .expectStatus().isOk();
 
@@ -96,28 +88,30 @@ class DissolutionDirectorIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void patchDirectorForUnknownDirectorReturnsNotFound() {
-        insertDissolution(aDissolution().withDirector(signatory()));
+    void patchSignatoryForUnknownOfficerReturnsBadRequest() {
+        insertDissolution(aDissolution().withOnlyDirector(signatory()));
 
-        authorisedPatch(COMPANY_NUMBER, "unknown-officer", aDissolutionDirectorPatchRequest()
-                .withEmail(UNKNOWN_EMAIL)
-                .build())
+        authorisedPatch(COMPANY_NUMBER, UNKNOWN_OFFICER_ID, Map.of("email", SIGNATORY_EMAIL))
                 .exchange()
-                .expectStatus().isNotFound();
+                .expectStatus().isBadRequest();
+
+        verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
     }
 
     @Test
-    void patchDirectorForUnknownCompanyReturnsNotFound() {
-        authorisedPatch("99999999", OFFICER_ID, aDissolutionDirectorPatchRequest()
-                .withEmail(UNKNOWN_EMAIL)
-                .build())
+    void patchSignatoryForUnknownCompanyReturnsNotFound() {
+        insertDissolution(aDissolution().withOnlyDirector(signatory()));
+
+        authorisedPatch(OTHER_COMPANY_NUMBER, OFFICER_ID, Map.of("email", SIGNATORY_EMAIL))
                 .exchange()
                 .expectStatus().isNotFound();
+
+        verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
     }
 
-    private RestTestClient.RequestHeadersSpec<?> authorisedPatch(String companyNumber, String directorId,
-                                                                 DissolutionDirectorPatchRequest body) {
-        return client.patch().uri(DIRECTOR_PATH, companyNumber, directorId)
+    private RestTestClient.RequestHeadersSpec<?> authorisedPatch(String companyNumber, String officerId,
+                                                                 Map<String, String> body) {
+        return client.patch().uri(SIGNATORY_PATH, companyNumber, TRANSACTION_ID, officerId)
                 .headers(h -> h.addAll(ericUserHeaders(companyNumber)))
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body);
@@ -137,19 +131,17 @@ class DissolutionDirectorIT extends AbstractIntegrationTest {
                 .withTransactionId(TRANSACTION_ID)
                 .withCreatedBy(CreatedByTestDataBuilder.aCreatedBy()
                         .withUserId(APPLICANT_USER_ID)
-                        .withEmail(ERIC_EMAIL));
+                        .withEmail(ERIC_EMAIL))
+                .withStatus(DissolutionStatus.PENDING)
+                .withActive(false);
     }
 
     private static DissolutionDirectorTestDataBuilder signatory() {
         return DissolutionDirectorTestDataBuilder.aDissolutionDirector().withOfficerId(OFFICER_ID);
     }
 
-    private static DissolutionDirectorPatchRequestTestDataBuilder aDissolutionDirectorPatchRequest() {
-        return DissolutionDirectorPatchRequestTestDataBuilder.aDissolutionDirectorPatchRequest();
-    }
-
     private void insertDissolution(DissolutionTestDataBuilder builder) {
-        mongoTemplate.insert(builder.withStatus(DissolutionStatus.PENDING).build());
+        mongoTemplate.insert(builder.build());
     }
 
     private DissolutionDirector findOnlyDirector() {
