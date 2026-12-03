@@ -22,6 +22,7 @@ import uk.gov.companieshouse.fixtures.DissolutionTestDataBuilder;
 import uk.gov.companieshouse.model.db.dissolution.Dissolution;
 import uk.gov.companieshouse.model.enums.ApplicationStatus;
 import uk.gov.companieshouse.model.enums.PaymentMethod;
+import uk.gov.companieshouse.model.enums.SubmissionStatus;
 
 class PaymentIT extends AbstractIntegrationTest {
 
@@ -85,6 +86,9 @@ class PaymentIT extends AbstractIntegrationTest {
         assertThat(dissolution.getPaymentInformation().getMethod()).isEqualTo(PaymentMethod.CREDIT_CARD);
         assertThat(dissolution.getPaymentInformation().getDateTime()).isNotNull();
         assertThat(dissolution.getSubmission()).isNotNull();
+        assertThat(dissolution.getSubmission().getStatus()).isEqualTo(SubmissionStatus.PENDING);
+        assertThat(dissolution.getSubmission().getRetryCounter()).isZero();
+        assertThat(dissolution.getSubmission().getDateTime()).isNull();
 
         verify(moreThanOrExactly(1), postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
     }
