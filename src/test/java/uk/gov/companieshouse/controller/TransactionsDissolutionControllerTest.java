@@ -881,6 +881,30 @@ class TransactionsDissolutionControllerTest {
         }
 
         @Test
+        void when_no_token_permissions_are_provided_then_patch_transaction_payment_throws_unauthorised() throws Exception {
+            HttpHeaders headers = new HttpHeaders();
+            headers.add(EricConstants.ERIC_IDENTITY, USER_ID);
+            headers.add(AUTHORISED_USER_HEADER, EMAIL);
+
+            mockMvc
+                    .perform(patch(DISSOLUTION_PAYMENT_URI, COMPANY_NUMBER, TRANSACTION_ID).headers(headers))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        void when_no_transactions_is_not_found_then_patch_transaction_payment_throws_notFound() throws Exception {
+            doThrow(new TransactionNotFoundException("Transaction not found"))
+                    .when(transactionService).getTransaction(any());
+            mockMvc
+                    .perform(patch(DISSOLUTION_PAYMENT_URI, COMPANY_NUMBER, TRANSACTION_ID)
+                            .contentType(MediaType.APPLICATION_JSON_VALUE)
+                            .headers(createHttpHeaders())
+                            .requestAttr(TRANSACTION_KEY, transaction)
+                            .content(asJsonString(patchRequest)))
+                    .andExpect(status().isNotFound());
+        }
+
+        @Test
         void when_a_dissolution_has_associated_transaction_then_patch_transaction_payment_removes_costs_from_the_transaction() throws Exception {
             mockMvc
                     .perform(patch(DISSOLUTION_PAYMENT_URI, COMPANY_NUMBER, TRANSACTION_ID)
