@@ -33,7 +33,7 @@ import uk.gov.companieshouse.fixtures.TransactionTestDataBuilder;
 import uk.gov.companieshouse.model.dto.email.MessageType;
 import uk.gov.companieshouse.model.enums.DissolutionStatus;
 
-class ResendEmailIT extends AbstractIntegrationTest {
+class SignatureNotificationIT extends AbstractIntegrationTest {
 
     private static final String COMPANY_NUMBER = "12345678";
     private static final String TRANSACTION_ID = TransactionFixtures.TRANSACTION_ID;

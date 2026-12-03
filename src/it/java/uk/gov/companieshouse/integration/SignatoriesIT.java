@@ -33,7 +33,7 @@ import uk.gov.companieshouse.model.db.dissolution.Dissolution;
 import uk.gov.companieshouse.model.db.dissolution.DissolutionDirector;
 import uk.gov.companieshouse.model.enums.DissolutionStatus;
 
-class DissolutionSignatoriesIT extends AbstractIntegrationTest {
+class SignatoriesIT extends AbstractIntegrationTest {
 
     private static final String COMPANY_NUMBER = "12345678";
     private static final String TRANSACTION_ID = TransactionFixtures.TRANSACTION_ID;

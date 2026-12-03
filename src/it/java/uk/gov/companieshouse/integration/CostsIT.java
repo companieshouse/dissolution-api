@@ -24,7 +24,7 @@ import uk.gov.companieshouse.fixtures.TransactionFixtures;
 import uk.gov.companieshouse.fixtures.TransactionTestDataBuilder;
 import uk.gov.companieshouse.model.enums.DissolutionStatus;
 
-class DissolutionCostsIT extends AbstractIntegrationTest {
+class CostsIT extends AbstractIntegrationTest {
 
     private static final String COMPANY_NUMBER = "10001";
     private static final String COMPANY_NAME = "ACME LTD";
