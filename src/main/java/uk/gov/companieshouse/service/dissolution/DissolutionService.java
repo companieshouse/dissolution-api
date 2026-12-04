@@ -16,9 +16,11 @@ import uk.gov.companieshouse.mapper.DissolutionResponseMapper;
 import uk.gov.companieshouse.mapper.FilingKindMapper;
 import uk.gov.companieshouse.model.db.dissolution.Dissolution;
 import uk.gov.companieshouse.model.db.dissolution.DissolutionDirector;
+import uk.gov.companieshouse.model.db.payment.PaymentInformation;
 import uk.gov.companieshouse.model.domain.CreateDraftDissolutionCommand;
 import uk.gov.companieshouse.model.domain.DissolutionDirectorApprovalCommand;
 import uk.gov.companieshouse.model.domain.DissolutionInitiationCommand;
+import uk.gov.companieshouse.model.domain.PayByAccountCommand;
 import uk.gov.companieshouse.model.domain.ResendSignatoryNotificationCommand;
 import uk.gov.companieshouse.model.domain.UpdateSignatoryDetailsCommand;
 import uk.gov.companieshouse.model.dto.companyofficers.CompanyOfficer;
@@ -31,6 +33,7 @@ import uk.gov.companieshouse.model.dto.dissolution.DissolutionPatchResponse;
 import uk.gov.companieshouse.model.dto.payment.PaymentPatchRequest;
 import uk.gov.companieshouse.model.enums.ApplicationStatus;
 import uk.gov.companieshouse.model.enums.DissolutionStatus;
+import uk.gov.companieshouse.model.enums.PaymentMethod;
 import uk.gov.companieshouse.repository.DissolutionRepository;
 import uk.gov.companieshouse.service.CompanyOfficerService;
 import uk.gov.companieshouse.service.TransactionService;
@@ -298,5 +301,26 @@ public class DissolutionService {
                         "No signatory found for signatory id " + command.signatoryId()));
 
         emailService.notifySignatoryToSign(dissolution, signatoryEmail);
+    }
+
+    public void handlePayByAccount(PayByAccountCommand command) {
+        final var dissolution = findSubmittedDissolutionWithNoVerdict(command.companyNumber()).orElseThrow(DissolutionNotFoundException::new);
+
+        TransactionValidator.of(command.transaction())
+                .hasStatus(TransactionStatus.OPEN, TransactionStatus.CLOSED_PENDING_PAYMENT)
+                .forCompany(command.companyNumber())
+                .isLinkedToDissolution(dissolution)
+                .validate();
+
+        PaymentInformation paymentInformation = new PaymentInformation();
+        paymentInformation.setDateTime(command.paidAt().toLocalDateTime());
+        paymentInformation.setMethod(PaymentMethod.ACCOUNT);
+        paymentInformation.setAccountNumber(command.accountNumber());
+
+        dissolution.setPaymentInformation(paymentInformation);
+
+        repository.save(dissolution);
+
+        transactionService.removeCostsFromTransaction(command.transaction());
     }
 }

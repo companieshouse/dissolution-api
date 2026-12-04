@@ -28,7 +28,6 @@ class DissolutionGetterTest {
 
     @Mock
     private DissolutionResponseMapper responseMapper;
-
     public static final String COMPANY_NUMBER = "12345678";
     public static final String USER_ID = "123";
     public static final String APPLICATION_REFERENCE = "XYZ456";

@@ -23,6 +23,7 @@ import uk.gov.companieshouse.logging.Logger;
 import uk.gov.companieshouse.mapper.DissolutionInitiationMapper;
 import uk.gov.companieshouse.model.domain.CreateDraftDissolutionCommand;
 import uk.gov.companieshouse.model.domain.DissolutionDirectorApprovalCommand;
+import uk.gov.companieshouse.model.domain.PayByAccountCommand;
 import uk.gov.companieshouse.model.domain.ResendSignatoryNotificationCommand;
 import uk.gov.companieshouse.model.domain.UpdateSignatoryDetailsCommand;
 import uk.gov.companieshouse.model.dto.companyprofile.CompanyProfile;
@@ -30,14 +31,12 @@ import uk.gov.companieshouse.model.dto.dissolution.DissolutionCreateDraftRespons
 import uk.gov.companieshouse.model.dto.dissolution.DissolutionDirectorPatchRequest;
 import uk.gov.companieshouse.model.dto.dissolution.DissolutionInitiationRequest;
 import uk.gov.companieshouse.model.dto.dissolution.DissolutionPatchRequest;
+import uk.gov.companieshouse.model.dto.dissolution.PayByAccountRequest;
 import uk.gov.companieshouse.sdk.manager.ApiSdkManager;
 import uk.gov.companieshouse.service.CompanyProfileService;
 import uk.gov.companieshouse.service.dissolution.DissolutionService;
 
-import static uk.gov.companieshouse.model.Constants.COMPANY_NUMBER_KEY;
-import static uk.gov.companieshouse.model.Constants.HEADER_ERIC_REQUEST_ID;
-import static uk.gov.companieshouse.model.Constants.OFFICER_ID_KEY;
-import static uk.gov.companieshouse.model.Constants.TRANSACTION_KEY;
+import static uk.gov.companieshouse.model.Constants.*;
 import static uk.gov.companieshouse.model.LogAction.DISSOLUTION_DRAFT_REQUESTED;
 import static uk.gov.companieshouse.model.LogAction.DISSOLUTION_INITIATION_REQUESTED;
 import static uk.gov.companieshouse.util.EricHelper.getEmail;
@@ -196,5 +195,23 @@ public class TransactionsDissolutionController {
                 changeDetailsRequest.getOnBehalfName()
         );
         dissolutionService.findAndUpdateSignatory(command);
+    }
+
+    @Operation(summary = "Patch Payment Status", tags = "Dissolution")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "204", description = "Payment Status Updated"),
+            @ApiResponse(responseCode = "400", description = "Wrong status of Dissolution Application"),
+            @ApiResponse(responseCode = "404", description = "Dissolution Application not found")
+    })
+    @PatchMapping("/payment")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void patchPaymentData(
+            @PathVariable(COMPANY_NUMBER_KEY) final String companyNumber,
+            @RequestAttribute(TRANSACTION_KEY) Transaction transaction,
+            @Valid @RequestBody final PayByAccountRequest body
+    ) {
+        var command = new PayByAccountCommand(transaction, companyNumber, body.getAccountNumber(), body.getPaidAt());
+
+        dissolutionService.handlePayByAccount(command);
     }
 }

@@ -24,7 +24,10 @@ import uk.gov.companieshouse.api.handler.transaction.request.TransactionsPayment
 import uk.gov.companieshouse.api.model.ApiResponse;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionPayment;
+import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
+import uk.gov.companieshouse.fixtures.TransactionResourceTestDataBuilder.Link;
 import uk.gov.companieshouse.client.ApiClientProvider;
+import uk.gov.companieshouse.exception.InternalServerErrorException;
 import uk.gov.companieshouse.exception.ServiceException;
 import uk.gov.companieshouse.exception.TransactionNotFoundException;
 import uk.gov.companieshouse.fixtures.TransactionFixtures;
@@ -38,11 +41,12 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.DisplayNameGenerator.ReplaceUnderscores;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.companieshouse.fixtures.FilingTestDataBuilder.aFiling;
 import static uk.gov.companieshouse.fixtures.TransactionFixtures.TRANSACTION_ID;
+import static uk.gov.companieshouse.fixtures.TransactionResourceTestDataBuilder.aTransactionResource;
 import static uk.gov.companieshouse.fixtures.TransactionTestDataBuilder.aTransaction;
 import static uk.gov.companieshouse.model.Constants.DISSOLUTION_BASE_URI_PATTERN;
 import static uk.gov.companieshouse.model.Constants.FILING_KIND_DS01;
@@ -233,7 +237,6 @@ class TransactionServiceTest {
     @DisplayName("PATCH /private/transactions/{transaction_id}")
     class PatchTransactionData {
 
-
         private static final String COMPANY_NUMBER = "12345678";
         private static final String COMPANY_NAME = "Some Company Ltd";
         private static final String SUBMISSION_URI = String.format(DISSOLUTION_BASE_URI_PATTERN, COMPANY_NUMBER, TRANSACTION_ID);
@@ -252,6 +255,7 @@ class TransactionServiceTest {
             when(privateTransactionResourceHandler.patch(eq(PATCH_TRANSACTION_URI), patchedTransactionCaptor.capture())).thenReturn(transactionsPatch);
             when(transactionsPatch.execute()).thenReturn(apiPatchResponse);
             when(apiPatchResponse.getStatusCode()).thenReturn(204);
+            when(transactionsPatch.queryParams(anyList())).thenReturn(transactionsPatch);
 
             transactionService.configureTransactionForDissolution(TRANSACTION_ID, transactionConfig);
 
@@ -273,6 +277,7 @@ class TransactionServiceTest {
             when(privateTransactionResourceHandler.patch(eq(PATCH_TRANSACTION_URI), any(Transaction.class))).thenReturn(transactionsPatch);
             when(transactionsPatch.execute()).thenReturn(apiPatchResponse);
             when(apiPatchResponse.getStatusCode()).thenReturn(500);
+            when(transactionsPatch.queryParams(anyList())).thenReturn(transactionsPatch);
 
             assertThrows(ServiceException.class, () -> transactionService.configureTransactionForDissolution(TRANSACTION_ID, transactionConfig));
         }
@@ -283,6 +288,7 @@ class TransactionServiceTest {
 
             when(privateTransactionResourceHandler.patch(eq(PATCH_TRANSACTION_URI), any(Transaction.class))).thenReturn(transactionsPatch);
             when(transactionsPatch.execute()).thenThrow(TransactionFixtures.generateApiErrorResponseException(404, "404 Not Found"));
+            when(transactionsPatch.queryParams(anyList())).thenReturn(transactionsPatch);
 
             final var exception = assertThrows(TransactionNotFoundException.class, () -> transactionService.configureTransactionForDissolution(TRANSACTION_ID, transactionConfig));
             assertThat(exception.getMessage(),
@@ -295,6 +301,7 @@ class TransactionServiceTest {
 
             when(privateTransactionResourceHandler.patch(eq(PATCH_TRANSACTION_URI), any(Transaction.class))).thenReturn(transactionsPatch);
             when(transactionsPatch.execute()).thenThrow(ApiErrorResponseException.fromIOException(new IOException("ERROR")));
+            when(transactionsPatch.queryParams(anyList())).thenReturn(transactionsPatch);
 
             assertThrows(ServiceException.class, () -> transactionService.configureTransactionForDissolution(TRANSACTION_ID, transactionConfig));
         }
@@ -305,8 +312,78 @@ class TransactionServiceTest {
 
             when(privateTransactionResourceHandler.patch(eq(PATCH_TRANSACTION_URI), any(Transaction.class))).thenReturn(transactionsPatch);
             when(transactionsPatch.execute()).thenThrow(new URIValidationException("ERROR"));
+            when(transactionsPatch.queryParams(anyList())).thenReturn(transactionsPatch);
 
             assertThrows(ServiceException.class, () -> transactionService.configureTransactionForDissolution(TRANSACTION_ID, transactionConfig));
+        }
+    }
+
+    @Nested
+    @DisplayName("PATCH /private/transactions/{transaction_id} - remove costs")
+    class RemoveCostsFromTransaction {
+
+        private static final String RESOURCE_URI = "/company/12345678/transactions/" + TRANSACTION_ID;
+
+        @Test
+        void when_transaction_is_open_with_resources_costs_link_is_removed() throws IOException, URIValidationException {
+            var existingTransaction = aTransaction()
+                    .withStatus(TransactionStatus.OPEN)
+                    .withResources(aTransactionResource()
+                            .withResourceKey(RESOURCE_URI)
+                            .withKind(FILING_KIND_DS01)
+                            .withLinks(
+                                    Link.aLink("resource", RESOURCE_URI),
+                                    Link.aLink("validation_status", RESOURCE_URI + "/validation-status"),
+                                    Link.aLink("costs", RESOURCE_URI + "/costs")))
+                    .build();
+
+            var patchedTransactionCaptor = ArgumentCaptor.forClass(Transaction.class);
+
+            when(apiClientProvider.getInternalApiClient()).thenReturn(internalApiClient);
+            when(internalApiClient.privateTransaction()).thenReturn(privateTransactionResourceHandler);
+            when(privateTransactionResourceHandler.patch(eq(PATCH_TRANSACTION_URI), patchedTransactionCaptor.capture())).thenReturn(transactionsPatch);
+            when(transactionsPatch.execute()).thenReturn(apiPatchResponse);
+            when(apiPatchResponse.getStatusCode()).thenReturn(204);
+            when(transactionsPatch.queryParams(anyList())).thenReturn(transactionsPatch);
+
+            transactionService.removeCostsFromTransaction(existingTransaction);
+
+            var patched = patchedTransactionCaptor.getValue();
+            var patchedResource = patched.getResources().get(RESOURCE_URI);
+            assertThat(patchedResource.getLinks()).doesNotContainKey("costs");
+            assertThat(patchedResource.getLinks()).containsEntry("resource", RESOURCE_URI);
+            assertThat(patchedResource.getLinks()).containsEntry("validation_status",  RESOURCE_URI + "/validation-status");
+        }
+
+        @Test
+        void when_transaction_has_no_resources_internalServerErrorException_is_thrown() {
+            var existingTransaction = aTransaction()
+                    .withStatus(TransactionStatus.OPEN)
+                    .build();
+
+            assertThrows(InternalServerErrorException.class,
+                    () -> transactionService.removeCostsFromTransaction(existingTransaction));
+
+            verifyNoInteractions(apiClientProvider, internalApiClient, privateTransactionResourceHandler);
+        }
+
+        @Test
+        void when_transaction_patch_fails_serviceException_is_thrown() throws IOException, URIValidationException {
+            var existingTransaction = aTransaction()
+                    .withStatus(TransactionStatus.OPEN)
+                    .withResources(aTransactionResource()
+                            .withResourceKey(RESOURCE_URI)
+                            .withLinks(Link.aLink("costs", RESOURCE_URI + "/costs")))
+                    .build();
+
+            when(apiClientProvider.getInternalApiClient()).thenReturn(internalApiClient);
+            when(internalApiClient.privateTransaction()).thenReturn(privateTransactionResourceHandler);
+            when(privateTransactionResourceHandler.patch(eq(PATCH_TRANSACTION_URI), any(Transaction.class))).thenReturn(transactionsPatch);
+            when(transactionsPatch.execute()).thenThrow(ApiErrorResponseException.fromIOException(new IOException("ERROR")));
+            when(transactionsPatch.queryParams(anyList())).thenReturn(transactionsPatch);
+
+            assertThrows(ServiceException.class,
+                    () -> transactionService.removeCostsFromTransaction(existingTransaction));
         }
     }
 }

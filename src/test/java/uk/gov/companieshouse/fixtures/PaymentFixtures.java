@@ -4,6 +4,7 @@ import org.jspecify.annotations.NonNull;
 import uk.gov.companieshouse.mapper.filing.FilingPaymentData;
 import uk.gov.companieshouse.model.db.payment.PaymentInformation;
 import uk.gov.companieshouse.model.db.payment.RefundInformation;
+import uk.gov.companieshouse.model.dto.dissolution.PayByAccountRequest;
 import uk.gov.companieshouse.model.dto.payment.PaymentDescriptionValues;
 import uk.gov.companieshouse.model.dto.payment.PaymentGetResponse;
 import uk.gov.companieshouse.model.dto.payment.PaymentItem;
@@ -17,6 +18,7 @@ import uk.gov.companieshouse.model.enums.PaymentStatus;
 import uk.gov.companieshouse.model.enums.RefundStatus;
 
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Month;
 import java.util.List;
@@ -123,5 +125,14 @@ public class PaymentFixtures {
         refundInformation.setRefundId("GTY890");
 
         return refundInformation;
+    }
+
+    public static PayByAccountRequest generatePayByAccountRequest() {
+        PayByAccountRequest request = new PayByAccountRequest();
+
+        request.setPaidAt(Timestamp.valueOf(LocalDate.of(2022, 1, 1).atStartOfDay()));
+        request.setAccountNumber("12345678");
+
+        return request;
     }
 }
