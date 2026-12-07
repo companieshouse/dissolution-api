@@ -7,13 +7,13 @@ import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
-import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.companieshouse.model.Constants.FILING_KIND_DS01;
 import static uk.gov.companieshouse.model.Constants.HEADER_ERIC_REQUEST_ID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import uk.gov.companieshouse.api.model.payment.PaymentApi;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
@@ -21,6 +21,7 @@ import uk.gov.companieshouse.api.model.transaction.TransactionPayment;
 import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
 import uk.gov.companieshouse.api.util.security.EricConstants;
 import uk.gov.companieshouse.api.util.security.SecurityConstants;
+import uk.gov.companieshouse.config.FeeConfig;
 import uk.gov.companieshouse.fixtures.DirectorApprovalTestDataBuilder;
 import uk.gov.companieshouse.fixtures.DissolutionDirectorTestDataBuilder;
 import uk.gov.companieshouse.fixtures.DissolutionTestDataBuilder;
@@ -37,6 +38,9 @@ import uk.gov.companieshouse.model.enums.PaymentMethod;
  * reached for non-account payments, so these tests use credit card payment information.
  */
 class TransactionPaymentIT extends AbstractIntegrationTest {
+
+    @Autowired
+    private FeeConfig feeConfig;
 
     private static final String COMPANY_NUMBER = "10001";
     private static final String TRANSACTION_ID = TransactionFixtures.TRANSACTION_ID;
@@ -75,7 +79,7 @@ class TransactionPaymentIT extends AbstractIntegrationTest {
                     .expectBody()
                     .jsonPath("$.length()").isEqualTo(1)
                     .jsonPath("$[0].kind").exists()
-                    .jsonPath("$[0].cost").value(cost -> assertThat(cost).isNotEqualTo("0"));
+                    .jsonPath("$[0].cost").isEqualTo(feeConfig.getClosingPounds());
 
             verify(getRequestedFor(urlEqualTo(PAYMENT_SESSION_URI)));
         }
