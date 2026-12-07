@@ -44,6 +44,7 @@ class FilingIT extends AbstractIntegrationTest {
 
     private static final String IDENTITY_HEADER_VALUE = "internal-user";
     private static final String USER_ID = "user123";
+
     private static final String ERIC_REQUEST_ID = "XaBcDeF12345";
     private static final String ERIC_EMAIL = "user@mail.com";
     private static final String ERIC_ACCESS_TOKEN = "{\"token_type\":\"Bearer\",\"access_token\":\"test-token\",\"expires_in\":3600}";
@@ -112,6 +113,28 @@ class FilingIT extends AbstractIntegrationTest {
                     .exchange()
                     .expectStatus().isUnauthorized();
         }
+
+        @Test
+        void getFilingsReturnsForbiddenWhenCallerIsUserTokenInsteadOfApiKey() {
+            insertDissolution(DissolutionStatus.SUBMITTED, accountPaymentInformation());
+
+            client.get().uri(FILINGS_PATH, COMPANY_NUMBER, TRANSACTION_ID)
+                    .headers(h -> h.addAll(userHeaders(COMPANY_NUMBER, Permission.Value.UPDATE)))
+                    .exchange()
+                    .expectStatus().isForbidden();
+        }
+
+        @Test
+        void getFilingsReturnsForbiddenWhenApiKeyLacksInternalUserRole() {
+            insertDissolution(DissolutionStatus.SUBMITTED, accountPaymentInformation());
+            final HttpHeaders headers = apiKeyHeaders();
+            headers.set(EricConstants.ERIC_AUTHORISED_KEY_ROLES, "some-incorrect-role");
+
+            client.get().uri(FILINGS_PATH, COMPANY_NUMBER, TRANSACTION_ID)
+                    .headers(h -> h.addAll(headers))
+                    .exchange()
+                    .expectStatus().isForbidden();
+        }
     }
 
     @Nested
@@ -179,11 +202,41 @@ class FilingIT extends AbstractIntegrationTest {
                     .exchange()
                     .expectStatus().isUnauthorized();
         }
+
+        @Test
+        void getValidationStatusReturnsUnauthorisedWhenCompanyStatusPermissionIsReadOnly() {
+            insertDissolution(DissolutionStatus.SUBMITTED, null, approvedDirector(OFFICER_ONE));
+
+            client.get().uri(VALIDATION_STATUS_PATH, COMPANY_NUMBER, TRANSACTION_ID)
+                    .headers(h -> h.addAll(userHeaders(COMPANY_NUMBER, Permission.Value.READ)))
+                    .exchange()
+                    .expectStatus().isUnauthorized();
+        }
+
+        @Test
+        void getValidationStatusReturnsUnauthorisedWhenUserNotAuthorisedForCompany() {
+            insertDissolution(DissolutionStatus.SUBMITTED, null, approvedDirector(OFFICER_ONE));
+
+            client.get().uri(VALIDATION_STATUS_PATH, COMPANY_NUMBER, TRANSACTION_ID)
+                    .headers(h -> h.addAll(userHeaders("99999", Permission.Value.UPDATE)))
+                    .exchange()
+                    .expectStatus().isUnauthorized();
+        }
+
+        @Test
+        void getValidationStatusReturnsUnauthorisedWhenCallerIsApiKeyWithoutUserPermissions() {
+            insertDissolution(DissolutionStatus.SUBMITTED, null, approvedDirector(OFFICER_ONE));
+
+            client.get().uri(VALIDATION_STATUS_PATH, COMPANY_NUMBER, TRANSACTION_ID)
+                    .headers(h -> h.addAll(apiKeyHeaders()))
+                    .exchange()
+                    .expectStatus().isUnauthorized();
+        }
     }
 
     private RestTestClient.RequestHeadersSpec<?> authorisedGet() {
         return client.get().uri(FilingIT.VALIDATION_STATUS_PATH, COMPANY_NUMBER, TRANSACTION_ID)
-                .headers(h -> h.addAll(userHeaders()));
+                .headers(h -> h.addAll(userHeaders(COMPANY_NUMBER, Permission.Value.UPDATE)));
     }
 
     private void insertDissolution(DissolutionStatus status, PaymentInformation paymentInformation,
@@ -255,17 +308,17 @@ class FilingIT extends AbstractIntegrationTest {
     }
 
     /**
-     * Headers for a signed-in user with UPDATE permission on the company, as used by the validation-status endpoint.
+     * Headers for a signed-in user with the given company-status permission on the company, as provided by the ERIC gateway.
      */
-    private static HttpHeaders userHeaders() {
+    private static HttpHeaders userHeaders(String companyNumber, String companyStatusPermission) {
         final HttpHeaders headers = new HttpHeaders();
         headers.add(EricConstants.ERIC_IDENTITY, USER_ID);
         headers.add("ERIC-Authorised-User", ERIC_EMAIL);
         headers.add(HEADER_ERIC_REQUEST_ID, ERIC_REQUEST_ID);
         headers.add(EricConstants.ERIC_AUTHORISED_TOKEN_PERMISSIONS, String.format(
                 "%s=%s %s=%s",
-                Permission.Key.COMPANY_NUMBER, FilingIT.COMPANY_NUMBER,
-                Permission.Key.COMPANY_STATUS, Permission.Value.UPDATE
+                Permission.Key.COMPANY_NUMBER, companyNumber,
+                Permission.Key.COMPANY_STATUS, companyStatusPermission
         ));
         headers.add("ERIC-Access-Token", ERIC_ACCESS_TOKEN);
         return headers;
