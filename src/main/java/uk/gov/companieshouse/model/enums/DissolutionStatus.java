@@ -5,7 +5,8 @@ import com.fasterxml.jackson.annotation.JsonValue;
 public enum DissolutionStatus {
     DRAFT("draft"),
     PENDING("pending"),
-    SUBMITTED("submitted");
+    SUBMITTED("submitted"),
+    CANCELLED("cancelled");
 
     private final String value;
 
