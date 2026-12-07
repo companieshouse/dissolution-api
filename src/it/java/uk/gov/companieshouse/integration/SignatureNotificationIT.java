@@ -8,6 +8,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.companieshouse.model.Constants.FILING_KIND_DS01;
 import static uk.gov.companieshouse.model.Constants.HEADER_ERIC_REQUEST_ID;
@@ -45,6 +46,9 @@ class SignatureNotificationIT extends AbstractIntegrationTest {
     private static final String SIGNATORY_EMAIL = "signatory@mail.com";
     private static final String OTHER_OFFICER_ID = "def456";
     private static final String OTHER_OFFICER_EMAIL = "other@mail.com";
+    private static final String UNKNOWN_OFFICER_ID = "unknown-officer";
+    private static final String OTHER_COMPANY_NUMBER = "99999";
+    private static final String OTHER_USER_ID = "someone-else";
     private static final String ERIC_IDENTITY_VALUE = "user123";
     private static final String ERIC_EMAIL = "user@mail.com";
     private static final String ERIC_REQUEST_ID = "XaBcDeF12345";
@@ -57,7 +61,7 @@ class SignatureNotificationIT extends AbstractIntegrationTest {
 
     @Test
     void resendEmailSendsSigningEmailToTheSignatoryOnTheTransaction() {
-        insertDissolution();
+        insertDissolution(DissolutionStatus.PENDING);
         stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(openTransaction()))));
 
         final HttpStatusCode status = postResendEmail(OFFICER_ID);
@@ -75,7 +79,7 @@ class SignatureNotificationIT extends AbstractIntegrationTest {
 
     @Test
     void resendEmailUsesTheRequestedSignatoryEmailAddress() {
-        insertDissolution();
+        insertDissolution(DissolutionStatus.PENDING);
         stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(openTransaction()))));
 
         final HttpStatusCode status = postResendEmail(OTHER_OFFICER_ID);
@@ -84,13 +88,73 @@ class SignatureNotificationIT extends AbstractIntegrationTest {
         assertThat(sentEmailBody().get("email_address").asString()).isEqualTo(OTHER_OFFICER_EMAIL);
     }
 
+    @Test
+    void resendEmailIsNotSentWhenUserIsNotTheApplicant() {
+        insertDissolution(DissolutionStatus.PENDING);
+        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(openTransaction()))));
+
+        assertThat(postResendEmail(OTHER_USER_ID, OFFICER_ID)).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
+    }
+
+    @Test
+    void resendEmailIsNotSentWhenOfficerIsNotASignatory() {
+        insertDissolution(DissolutionStatus.PENDING);
+        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(openTransaction()))));
+
+        assertThat(postResendEmail(UNKNOWN_OFFICER_ID)).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
+    }
+
+    @Test
+    void resendEmailReturnsNotFoundWhenThereIsNoPendingDissolution() {
+        insertDissolution(DissolutionStatus.DRAFT);
+        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(openTransaction()))));
+
+        assertThat(postResendEmail(OFFICER_ID)).isEqualTo(HttpStatus.NOT_FOUND);
+
+        verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
+    }
+
+    @Test
+    void resendEmailIsNotSentWhenTransactionIsNotOpen() {
+        insertDissolution(DissolutionStatus.PENDING);
+        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(transaction(TransactionStatus.CLOSED, COMPANY_NUMBER)))));
+
+        assertThat(postResendEmail(OFFICER_ID)).isEqualTo(HttpStatus.CONFLICT);
+
+        verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
+    }
+
+    @Test
+    void resendEmailIsNotSentWhenTransactionBelongsToDifferentCompany() {
+        insertDissolution(DissolutionStatus.PENDING);
+        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(transaction(TransactionStatus.OPEN, OTHER_COMPANY_NUMBER)))));
+
+        assertThat(postResendEmail(OFFICER_ID)).isEqualTo(HttpStatus.CONFLICT);
+
+        verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
+    }
+
+    @Test
+    void resendEmailIsNotSentWhenTransactionIsNotLinkedToDissolution() {
+        insertDissolution(DissolutionStatus.PENDING);
+        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(unlinkedOpenTransaction()))));
+
+        assertThat(postResendEmail(OFFICER_ID)).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
+    }
+
     private JsonNode sentEmailBody() {
         final List<LoggedRequest> requests = findAll(postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
         assertThat(requests).hasSize(1);
         return jsonMapper.readTree(requests.getFirst().getBodyAsString());
     }
 
-    private void insertDissolution() {
+    private void insertDissolution(DissolutionStatus status) {
         mongoTemplate.insert(DissolutionTestDataBuilder.aDissolution()
                 .withCompanyNumber(COMPANY_NUMBER)
                 .withTransactionId(TRANSACTION_ID)
@@ -99,23 +163,39 @@ class SignatureNotificationIT extends AbstractIntegrationTest {
                         DissolutionDirectorTestDataBuilder.aDissolutionDirector().withOfficerId(OFFICER_ID).withEmail(SIGNATORY_EMAIL),
                         DissolutionDirectorTestDataBuilder.aDissolutionDirector().withOfficerId(OTHER_OFFICER_ID).withEmail(OTHER_OFFICER_EMAIL))
                 .withActive(false)
-                .withStatus(DissolutionStatus.PENDING)
+                .withStatus(status)
                 .build());
     }
 
     private static Transaction openTransaction() {
+        return transaction(TransactionStatus.OPEN, COMPANY_NUMBER);
+    }
+
+    private static Transaction transaction(TransactionStatus status, String companyNumber) {
+        return TransactionTestDataBuilder.aTransaction()
+                .withStatus(status)
+                .withCompanyNumber(companyNumber)
+                .withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_DS01, companyNumber))
+                .build();
+    }
+
+    private static Transaction unlinkedOpenTransaction() {
         return TransactionTestDataBuilder.aTransaction()
                 .withStatus(TransactionStatus.OPEN)
                 .withCompanyNumber(COMPANY_NUMBER)
-                .withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_DS01, COMPANY_NUMBER))
+                .withResources(Map.of())
                 .build();
     }
 
     private HttpStatusCode postResendEmail(String officerId) {
+        return postResendEmail(ERIC_IDENTITY_VALUE, officerId);
+    }
+
+    private HttpStatusCode postResendEmail(String userId, String officerId) {
         return client.post()
                 .uri(SIGNATURE_NOTIFICATION, Map.of("companyNumber", COMPANY_NUMBER,
                         "transactionId", TRANSACTION_ID, "officerId", officerId))
-                .headers(h -> h.addAll(ericUserHeaders()))
+                .headers(h -> h.addAll(ericUserHeaders(userId)))
                 .exchange()
                 .returnResult(Void.class)
                 .getStatus();
@@ -125,9 +205,9 @@ class SignatureNotificationIT extends AbstractIntegrationTest {
      * Headers for a signed-in user, as provided by the ERIC gateway. The authorised user's email must match the
      * dissolution's createdBy email for the applicant check to pass.
      */
-    private static HttpHeaders ericUserHeaders() {
+    private static HttpHeaders ericUserHeaders(String userId) {
         final HttpHeaders headers = new HttpHeaders();
-        headers.add(EricConstants.ERIC_IDENTITY, ERIC_IDENTITY_VALUE);
+        headers.add(EricConstants.ERIC_IDENTITY, userId);
         headers.add("ERIC-Authorised-User", ERIC_EMAIL);
         headers.add(HEADER_ERIC_REQUEST_ID, ERIC_REQUEST_ID);
         headers.add(EricConstants.ERIC_AUTHORISED_TOKEN_PERMISSIONS, String.format(

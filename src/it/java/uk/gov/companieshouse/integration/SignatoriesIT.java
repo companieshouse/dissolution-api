@@ -25,6 +25,7 @@ import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
 import uk.gov.companieshouse.api.util.security.EricConstants;
 import uk.gov.companieshouse.api.util.security.Permission;
 import uk.gov.companieshouse.fixtures.CreatedByTestDataBuilder;
+import uk.gov.companieshouse.fixtures.DirectorApprovalTestDataBuilder;
 import uk.gov.companieshouse.fixtures.DissolutionDirectorTestDataBuilder;
 import uk.gov.companieshouse.fixtures.DissolutionTestDataBuilder;
 import uk.gov.companieshouse.fixtures.TransactionFixtures;
@@ -40,6 +41,7 @@ class SignatoriesIT extends AbstractIntegrationTest {
     private static final String OFFICER_ID = "abc123";
     private static final String OFFICER_EMAIL = "john@doe.com";
     private static final String APPLICANT_USER_ID = "user123";
+    private static final String OTHER_USER_ID = "someone-else";
     private static final String SIGNATORY_NAME = "Jane Doe";
     private static final String SIGNATORY_EMAIL = "new.signatory@example.com";
     private static final String UNKNOWN_OFFICER_ID = "unknown-officer";
@@ -109,20 +111,120 @@ class SignatoriesIT extends AbstractIntegrationTest {
         verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
     }
 
+    @Test
+    void patchSignatoryAlreadyApprovedReturnsBadRequestAndKeepsDetails() {
+        insertDissolution(aDissolution().withOnlyDirector(signatory()
+                .withEmail(OFFICER_EMAIL)
+                .withDirectorApproval(DirectorApprovalTestDataBuilder.aDirectorApproval())));
+
+        authorisedPatch(COMPANY_NUMBER, OFFICER_ID, Map.of("email", SIGNATORY_EMAIL))
+                .exchange()
+                .expectStatus().isBadRequest();
+
+        assertThat(findOnlyDirector().getEmail()).isEqualTo(OFFICER_EMAIL);
+        verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
+    }
+
+    @Test
+    void patchSignatoryByNonApplicantReturnsBadRequestAndKeepsDetails() {
+        insertDissolution(aDissolution().withOnlyDirector(signatory().withEmail(OFFICER_EMAIL)));
+
+        patchAs(OTHER_USER_ID, COMPANY_NUMBER, OFFICER_ID, Map.of("email", SIGNATORY_EMAIL))
+                .exchange()
+                .expectStatus().isBadRequest();
+
+        assertThat(findOnlyDirector().getEmail()).isEqualTo(OFFICER_EMAIL);
+        verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
+    }
+
+    @Test
+    void patchSignatoryWithInvalidEmailReturnsUnprocessableEntityAndKeepsDetails() {
+        insertDissolution(aDissolution().withOnlyDirector(signatory().withEmail(OFFICER_EMAIL)));
+
+        authorisedPatch(COMPANY_NUMBER, OFFICER_ID, Map.of("email", "not-an-email"))
+                .exchange()
+                .expectStatus().isEqualTo(422)
+                .expectBody()
+                .jsonPath("$.email").exists();
+
+        assertThat(findOnlyDirector().getEmail()).isEqualTo(OFFICER_EMAIL);
+        verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
+    }
+
+    @Test
+    void patchSignatoryWhenTransactionNotOpenReturnsConflictAndKeepsDetails() {
+        insertDissolution(aDissolution().withOnlyDirector(signatory().withEmail(OFFICER_EMAIL)));
+        stubTransaction(transaction(TransactionStatus.CLOSED, COMPANY_NUMBER));
+
+        authorisedPatch(COMPANY_NUMBER, OFFICER_ID, Map.of("email", SIGNATORY_EMAIL))
+                .exchange()
+                .expectStatus().isEqualTo(409);
+
+        assertThat(findOnlyDirector().getEmail()).isEqualTo(OFFICER_EMAIL);
+        verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
+    }
+
+    @Test
+    void patchSignatoryWhenTransactionBelongsToDifferentCompanyReturnsConflictAndKeepsDetails() {
+        insertDissolution(aDissolution().withOnlyDirector(signatory().withEmail(OFFICER_EMAIL)));
+        stubTransaction(transaction(TransactionStatus.OPEN, OTHER_COMPANY_NUMBER));
+
+        authorisedPatch(COMPANY_NUMBER, OFFICER_ID, Map.of("email", SIGNATORY_EMAIL))
+                .exchange()
+                .expectStatus().isEqualTo(409);
+
+        assertThat(findOnlyDirector().getEmail()).isEqualTo(OFFICER_EMAIL);
+        verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
+    }
+
+    @Test
+    void patchSignatoryWhenTransactionNotLinkedReturnsBadRequestAndKeepsDetails() {
+        insertDissolution(aDissolution().withOnlyDirector(signatory().withEmail(OFFICER_EMAIL)));
+        stubTransaction(unlinkedOpenTransaction());
+
+        authorisedPatch(COMPANY_NUMBER, OFFICER_ID, Map.of("email", SIGNATORY_EMAIL))
+                .exchange()
+                .expectStatus().isBadRequest();
+
+        assertThat(findOnlyDirector().getEmail()).isEqualTo(OFFICER_EMAIL);
+        verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
+    }
+
     private RestTestClient.RequestHeadersSpec<?> authorisedPatch(String companyNumber, String officerId,
                                                                  Map<String, String> body) {
+        return patchAs(APPLICANT_USER_ID, companyNumber, officerId, body);
+    }
+
+    private RestTestClient.RequestHeadersSpec<?> patchAs(String userId, String companyNumber, String officerId,
+                                                         Map<String, String> body) {
         return client.patch().uri(SIGNATORY_PATH, companyNumber, TRANSACTION_ID, officerId)
-                .headers(h -> h.addAll(ericUserHeaders(companyNumber)))
+                .headers(h -> h.addAll(ericUserHeaders(userId, companyNumber)))
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body);
     }
 
     private static Transaction openTransaction() {
+        return transaction(TransactionStatus.OPEN, COMPANY_NUMBER);
+    }
+
+    private static Transaction transaction(TransactionStatus status, String companyNumber) {
+        return TransactionTestDataBuilder.aTransaction()
+                .withStatus(status)
+                .withCompanyNumber(companyNumber)
+                .withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_DS01, companyNumber))
+                .build();
+    }
+
+    private static Transaction unlinkedOpenTransaction() {
         return TransactionTestDataBuilder.aTransaction()
                 .withStatus(TransactionStatus.OPEN)
                 .withCompanyNumber(COMPANY_NUMBER)
-                .withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_DS01, COMPANY_NUMBER))
+                .withResources(Map.of())
                 .build();
+    }
+
+    private void stubTransaction(Transaction transaction) {
+        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(transaction))));
     }
 
     private static DissolutionTestDataBuilder aDissolution() {
@@ -155,9 +257,9 @@ class SignatoriesIT extends AbstractIntegrationTest {
     /**
      * Headers for a signed-in user authorised to dissolve the given company, as provided by the ERIC gateway.
      */
-    private static HttpHeaders ericUserHeaders(String companyNumber) {
+    private static HttpHeaders ericUserHeaders(String userId, String companyNumber) {
         final HttpHeaders headers = new HttpHeaders();
-        headers.add(EricConstants.ERIC_IDENTITY, APPLICANT_USER_ID);
+        headers.add(EricConstants.ERIC_IDENTITY, userId);
         headers.add("ERIC-Authorised-User", ERIC_EMAIL);
         headers.add(HEADER_ERIC_REQUEST_ID, ERIC_REQUEST_ID);
         headers.add(EricConstants.ERIC_AUTHORISED_TOKEN_PERMISSIONS, String.format(
