@@ -113,8 +113,4 @@ public class DissolutionResponseMapper extends ResponseMapper {
         response.setCertificateBucket(certificate.getBucket());
         response.setCertificateKey(certificate.getKey());
     }
-
-    private void setPaymentReference(DissolutionGetResponse response, String paymentReference) {
-        response.setPaymentReference(paymentReference);
-    }
 }

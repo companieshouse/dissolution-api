@@ -58,7 +58,6 @@ class FilingServiceTest {
     private static final String ACCOUNT_NUMBER = "222222";
     private static final String FILING_DESCRIPTION = "Dissolution application to strike off and dissolve a company";
     private static final String DISSOLUTION_FEE = "10.00";
-    private static final String ACCOUNT_PAYMENT_COST = "0";
 
     @Mock
     private DissolutionService dissolutionService;
@@ -135,7 +134,7 @@ class FilingServiceTest {
     }
 
     @Test
-    void when_payment_method_is_account_then_filing_cost_is_zero() {
+    void when_payment_method_is_account_then_filing_cost_is_not_set() {
         dissolution.getData().getApplication().setType(ApplicationType.LLDS01);
 
         when(dissolutionService.getDissolutionByTransactionAndCompany(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(dissolution);
