@@ -14,7 +14,6 @@ import uk.gov.companieshouse.exception.DissolutionNotFoundException;
 import uk.gov.companieshouse.exception.DissolutionNotLinkedToTransactionException;
 import uk.gov.companieshouse.exception.InvalidTransactionStateException;
 import uk.gov.companieshouse.exception.ServiceException;
-import uk.gov.companieshouse.fixtures.PaymentFixtures;
 import uk.gov.companieshouse.fixtures.TransactionFixtures;
 import uk.gov.companieshouse.mapper.FilingKindMapper;
 import uk.gov.companieshouse.mapper.filing.FilingDataMapper;
@@ -36,6 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.DisplayNameGenerator.ReplaceUnderscores;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.companieshouse.api.model.transaction.TransactionStatus.CLOSED;
 import static uk.gov.companieshouse.api.model.transaction.TransactionStatus.OPEN;
@@ -97,7 +97,7 @@ class FilingServiceTest {
                 .withTransactionId(TRANSACTION_ID)
                 .build();
 
-        filingPaymentData = PaymentFixtures.generateCardPaymentData(PAYMENT_REFERENCE);
+        filingPaymentData = FilingPaymentData.card(PAYMENT_REFERENCE);
 
         final var filingKindMapper = new FilingKindMapper();
         filingService = new FilingService(dissolutionService, filingDataMapper, feeConfig, filingKindMapper, filingValidator, filingPaymentDataResolver, new PaymentValidator());
@@ -139,11 +139,11 @@ class FilingServiceTest {
         dissolution.getData().getApplication().setType(ApplicationType.LLDS01);
 
         when(dissolutionService.getDissolutionByTransactionAndCompany(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(dissolution);
-        when(filingPaymentDataResolver.resolve(dissolution, transaction)).thenReturn(PaymentFixtures.generateAccountPaymentData(ACCOUNT_NUMBER));
+        when(filingPaymentDataResolver.resolve(dissolution, transaction)).thenReturn(FilingPaymentData.account(ACCOUNT_NUMBER));
 
         final var response = filingService.generateDissolutionFiling(new GenerateFilingCommand(transaction, COMPANY_NUMBER, TRANSACTION_ID));
 
-        assertThat(response.getCost()).isEqualTo(ACCOUNT_PAYMENT_COST);
+        assertThat(response.getCost()).isNullOrEmpty();
     }
 
     @Test
@@ -210,7 +210,9 @@ class FilingServiceTest {
 
         assertThatThrownBy(() -> filingService.generateDissolutionFiling(command))
                 .isInstanceOf(ServiceException.class)
-                .hasMessage("You cannot submit both a payment reference number and an account number");
+                .hasMessage("Payment validation failed while generating dissolution filing data: You cannot submit both a payment reference number and an account number");
+
+        verifyNoInteractions(filingDataMapper);
     }
 
     @Nested

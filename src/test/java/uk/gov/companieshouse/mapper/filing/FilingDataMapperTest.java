@@ -48,8 +48,8 @@ class FilingDataMapperTest {
     private static final String OTHER_OFFICER_EMAIL = "bar@example.com";
     private static final String OTHER_OFFICER_OFFICER_ID = "xyz789";
 
-    private static final FilingPaymentData CARD_PAYMENT = PaymentFixtures.generateCardPaymentData(PAYMENT_REFERENCE);
-    private static final FilingPaymentData ACCOUNT_PAYMENT = PaymentFixtures.generateAccountPaymentData(ACCOUNT_NUMBER);
+    private static final FilingPaymentData CARD_PAYMENT = FilingPaymentData.card(PAYMENT_REFERENCE);
+    private static final FilingPaymentData ACCOUNT_PAYMENT = FilingPaymentData.account(ACCOUNT_NUMBER);
 
     private ObjectMapper objectMapper;
 
