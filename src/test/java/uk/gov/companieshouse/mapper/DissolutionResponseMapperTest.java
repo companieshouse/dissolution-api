@@ -5,10 +5,12 @@ import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
 import uk.gov.companieshouse.fixtures.DissolutionFixtures;
 import uk.gov.companieshouse.fixtures.DissolutionTestDataBuilder;
+import uk.gov.companieshouse.fixtures.PaymentFixtures;
 import uk.gov.companieshouse.fixtures.TransactionTestDataBuilder;
 import uk.gov.companieshouse.model.db.dissolution.Dissolution;
 import uk.gov.companieshouse.model.db.dissolution.DissolutionCertificate;
 import uk.gov.companieshouse.model.db.dissolution.DissolutionDirector;
+import uk.gov.companieshouse.model.db.payment.PaymentInformation;
 import uk.gov.companieshouse.model.dto.dissolution.DissolutionCreateDraftResponse;
 import uk.gov.companieshouse.model.dto.dissolution.DissolutionCreateResponse;
 import uk.gov.companieshouse.model.dto.dissolution.DissolutionGetResponse;
@@ -17,6 +19,7 @@ import uk.gov.companieshouse.model.dto.dissolution.DissolutionPatchResponse;
 import uk.gov.companieshouse.model.enums.ApplicationStatus;
 import uk.gov.companieshouse.model.enums.ApplicationType;
 import uk.gov.companieshouse.model.enums.DissolutionStatus;
+import uk.gov.companieshouse.model.enums.PaymentMethod;
 
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
@@ -162,6 +165,29 @@ class DissolutionResponseMapperTest {
 
         assertNull(result.getCertificateBucket());
         assertNull(result.getCertificateKey());
+    }
+
+    @Test
+    void mapToDissolutionGetResponse_setsPaymentMethod_ifPaymentInformationIsAvailable() {
+        final Dissolution dissolution = DissolutionFixtures.generateDissolution();
+        final PaymentInformation paymentInformation = PaymentFixtures.generatePaymentInformation();
+        paymentInformation.setMethod(PaymentMethod.ACCOUNT);
+        dissolution.setPaymentInformation(paymentInformation);
+
+        final DissolutionGetResponse result = mapper.mapToDissolutionGetResponse(dissolution);
+
+        assertEquals(PaymentMethod.ACCOUNT, result.getPaymentMethod());
+    }
+
+    @Test
+    void mapToDissolutionGetResponse_doesNotSetPaymentFields_ifPaymentInformationIsNull() {
+        final Dissolution dissolution = DissolutionFixtures.generateDissolution();
+        dissolution.setPaymentInformation(null);
+
+        final DissolutionGetResponse result = mapper.mapToDissolutionGetResponse(dissolution);
+
+        assertNull(result.getPaymentMethod());
+        assertNull(result.getPaymentReference());
     }
 
     @Test
