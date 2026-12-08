@@ -66,11 +66,12 @@ public class DissolutionResponseMapper extends ResponseMapper {
                 .ofNullable(dissolution.getCertificate())
                 .ifPresent(certificate -> setCertificateDetails(response, certificate));
 
-        if (dissolution.getPaymentInformation() != null) {
-            Optional
-                    .ofNullable(dissolution.getPaymentInformation().getReference())
-                    .ifPresent(paymentReference -> setPaymentReference(response, paymentReference));
-        }
+        Optional
+                .ofNullable(dissolution.getPaymentInformation())
+                .ifPresent(payment -> {
+                    response.setPaymentReference(payment.getReference());
+                    response.setPaymentMethod(payment.getMethod());
+                });
 
         response.setTransactionId(dissolution.getTransactionId());
         response.setDissolutionStatus(dissolution.getStatus());

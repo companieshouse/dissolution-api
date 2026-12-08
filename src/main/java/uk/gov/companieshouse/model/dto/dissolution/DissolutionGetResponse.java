@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import uk.gov.companieshouse.model.enums.ApplicationStatus;
 import uk.gov.companieshouse.model.enums.ApplicationType;
 import uk.gov.companieshouse.model.enums.DissolutionStatus;
+import uk.gov.companieshouse.model.enums.PaymentMethod;
 
 import java.sql.Timestamp;
 import java.util.List;
@@ -53,6 +54,9 @@ public class DissolutionGetResponse {
 
     @JsonProperty("payment_reference")
     private String paymentReference;
+
+    @JsonProperty("payment_method")
+    private PaymentMethod paymentMethod;
 
     @JsonProperty("ETag")
     public String getETag() {
@@ -165,6 +169,14 @@ public class DissolutionGetResponse {
 
     public void setPaymentReference(String paymentReference) {
         this.paymentReference = paymentReference;
+    }
+
+    public PaymentMethod getPaymentMethod() {
+        return paymentMethod;
+    }
+
+    public void setPaymentMethod(PaymentMethod paymentMethod) {
+        this.paymentMethod = paymentMethod;
     }
 
     public DissolutionStatus getDissolutionStatus() {
