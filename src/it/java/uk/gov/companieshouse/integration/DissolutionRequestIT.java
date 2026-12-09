@@ -1,12 +1,8 @@
 package uk.gov.companieshouse.integration;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.noContent;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
-import static com.github.tomakehurst.wiremock.client.WireMock.patch;
-import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
@@ -129,11 +125,10 @@ class DissolutionRequestIT extends AbstractIntegrationTest {
      * then initiated, which moves it to PENDING.
      */
     private void createPendingTransactionDissolution() {
-        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(openTransaction()))));
+        stubTransaction(openTransaction());
         stubFor(get(COMPANY_PROFILE_URI).willReturn(okJson(toJson(CompanyProfileApiFixtures.generateCompanyProfileApi()))));
         stubFor(get(urlPathEqualTo(OFFICERS_URI)).willReturn(okJson(toJson(officersResponse(OFFICER_ID_ONE, OFFICER_ID_TWO)))));
-        stubFor(patch(PRIVATE_TRANSACTION_URI).willReturn(noContent()));
-        stubFor(post(SEND_EMAIL_URI).willReturn(aResponse().withStatus(200)));
+        stubPrivateTransactionUpdate();
 
         transactionPost(DISSOLUTION_PATH)
                 .exchange()

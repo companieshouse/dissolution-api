@@ -3,9 +3,7 @@ package uk.gov.companieshouse.integration;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.noContent;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
-import static com.github.tomakehurst.wiremock.client.WireMock.patch;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
@@ -59,8 +57,7 @@ class TransactionPaymentIT extends AbstractIntegrationTest {
         stubFor(get(PAYMENT_LINK).willReturn(okJson(toJson(transactionPayment()))));
         stubFor(get(PAYMENT_SESSION_URI).willReturn(okJson(toJson(paymentSession()))));
         stubFor(get(COMPANY_PROFILE_URI).willReturn(okJson(toJson(CompanyProfileApiFixtures.generateCompanyProfileApi()))));
-        stubFor(patch(PRIVATE_TRANSACTION_URI).willReturn(noContent()));
-        stubFor(post(SEND_EMAIL_URI).willReturn(aResponse().withStatus(200)));
+        stubPrivateTransactionUpdate();
         stubFor(post(DOCUMENT_RENDER_URI).willReturn(aResponse()
                 .withStatus(201)
                 .withHeader("Location", "s3://some-pdf-bucket/certificate.pdf")));
@@ -107,7 +104,7 @@ class TransactionPaymentIT extends AbstractIntegrationTest {
      * paid.
      */
     private void submitDissolutionWithCreditCardPayment() {
-        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(transaction(TransactionStatus.OPEN, COMPANY_NUMBER)))));
+        stubTransaction(transaction(TransactionStatus.OPEN, COMPANY_NUMBER));
         stubFor(get(urlPathEqualTo(OFFICERS_URI)).willReturn(okJson(toJson(officersResponse(OFFICER_ID)))));
 
         authorisedPost(DISSOLUTION_PATH)
@@ -126,7 +123,7 @@ class TransactionPaymentIT extends AbstractIntegrationTest {
                 .exchange()
                 .expectStatus().isNoContent();
 
-        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(transactionWithPaymentLink()))));
+        stubTransaction(transactionWithPaymentLink());
     }
 
     private static Transaction transactionWithPaymentLink() {

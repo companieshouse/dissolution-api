@@ -1,7 +1,11 @@
 package uk.gov.companieshouse.integration;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.noContent;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.patch;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -118,6 +122,11 @@ public abstract class AbstractIntegrationTest {
         stubSdkClients();
     }
 
+    @BeforeEach
+    void stubEmailApi() {
+        stubFor(post(SEND_EMAIL_URI).willReturn(aResponse().withStatus(200)));
+    }
+
     private void stubSdkClients() throws IOException {
         when(apiClientService.getApiClient()).thenAnswer(inv -> configureWireMock(new ApiClient(httpClientFor(null))));
         when(apiClientService.getInternalApiClient()).thenAnswer(inv -> configureWireMock(new InternalApiClient(httpClientFor(null))));
@@ -155,6 +164,10 @@ public abstract class AbstractIntegrationTest {
 
     protected void stubTransaction(Transaction transaction) {
         stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(transaction))));
+    }
+
+    protected void stubPrivateTransactionUpdate() {
+        stubFor(patch(PRIVATE_TRANSACTION_URI).willReturn(noContent()));
     }
 
     protected static Transaction transaction(TransactionStatus status, String companyNumber) {

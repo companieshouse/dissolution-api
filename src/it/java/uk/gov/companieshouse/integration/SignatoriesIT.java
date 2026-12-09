@@ -1,11 +1,6 @@
 package uk.gov.companieshouse.integration;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
-import static com.github.tomakehurst.wiremock.client.WireMock.get;
-import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
-import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,8 +38,7 @@ class SignatoriesIT extends AbstractIntegrationTest {
 
     @BeforeEach
     void stubDependencies() {
-        stubFor(post(SEND_EMAIL_URI).willReturn(aResponse().withStatus(200)));
-        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(openTransaction()))));
+        stubTransaction(openTransaction());
     }
 
     @Test

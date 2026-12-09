@@ -8,7 +8,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.moreThanOrExactly;
-import static com.github.tomakehurst.wiremock.client.WireMock.noContent;
 import static com.github.tomakehurst.wiremock.client.WireMock.notFound;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.patch;
@@ -29,7 +28,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -72,11 +70,6 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
     private static final String OFFICER_TWO_EMAIL = "fred@mercure.com";
     private static final String UNKNOWN_OFFICER_EMAIL = "nobody@nowhere.com";
 
-
-    @BeforeEach
-    void stubEmailApi() {
-        stubFor(post(SEND_EMAIL_URI).willReturn(aResponse().withStatus(200)));
-    }
 
     @Nested
     @DisplayName("Authorisation")
@@ -151,7 +144,7 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
         void returns201AndPersistsDraftDissolution() {
             stubTransaction(openTransaction());
             stubCompanyProfile(CompanyProfileApiFixtures.generateCompanyProfileApi());
-            stubFor(patch(PRIVATE_TRANSACTION_URI).willReturn(noContent()));
+            stubPrivateTransactionUpdate();
 
             authorisedPost(DISSOLUTION_PATH)
                     .exchange()

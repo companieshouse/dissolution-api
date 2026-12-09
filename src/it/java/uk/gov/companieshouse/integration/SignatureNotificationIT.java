@@ -1,12 +1,7 @@
 package uk.gov.companieshouse.integration;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.findAll;
-import static com.github.tomakehurst.wiremock.client.WireMock.get;
-import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
-import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -14,7 +9,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import java.util.List;
 import java.util.Map;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -40,15 +34,10 @@ class SignatureNotificationIT extends AbstractIntegrationTest {
     private static final String OTHER_COMPANY_NUMBER = "99999";
     private static final String OTHER_USER_ID = "someone-else";
 
-    @BeforeEach
-    void stubEmailApi() {
-        stubFor(post(SEND_EMAIL_URI).willReturn(aResponse().withStatus(200)));
-    }
-
     @Test
     void resendEmailSendsSigningEmailToTheSignatoryOnTheTransaction() {
         insertDissolution(DissolutionStatus.PENDING);
-        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(openTransaction()))));
+        stubTransaction(openTransaction());
 
         final HttpStatusCode status = postResendEmail(OFFICER_ID);
 
@@ -66,7 +55,7 @@ class SignatureNotificationIT extends AbstractIntegrationTest {
     @Test
     void resendEmailUsesTheRequestedSignatoryEmailAddress() {
         insertDissolution(DissolutionStatus.PENDING);
-        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(openTransaction()))));
+        stubTransaction(openTransaction());
 
         final HttpStatusCode status = postResendEmail(OTHER_OFFICER_ID);
 
@@ -77,7 +66,7 @@ class SignatureNotificationIT extends AbstractIntegrationTest {
     @Test
     void resendEmailIsNotSentWhenUserIsNotTheApplicant() {
         insertDissolution(DissolutionStatus.PENDING);
-        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(openTransaction()))));
+        stubTransaction(openTransaction());
 
         assertThat(postResendEmail(OTHER_USER_ID, OFFICER_ID)).isEqualTo(HttpStatus.BAD_REQUEST);
 
@@ -87,7 +76,7 @@ class SignatureNotificationIT extends AbstractIntegrationTest {
     @Test
     void resendEmailIsNotSentWhenOfficerIsNotASignatory() {
         insertDissolution(DissolutionStatus.PENDING);
-        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(openTransaction()))));
+        stubTransaction(openTransaction());
 
         assertThat(postResendEmail(UNKNOWN_OFFICER_ID)).isEqualTo(HttpStatus.BAD_REQUEST);
 
@@ -97,7 +86,7 @@ class SignatureNotificationIT extends AbstractIntegrationTest {
     @Test
     void resendEmailReturnsNotFoundWhenThereIsNoPendingDissolution() {
         insertDissolution(DissolutionStatus.DRAFT);
-        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(openTransaction()))));
+        stubTransaction(openTransaction());
 
         assertThat(postResendEmail(OFFICER_ID)).isEqualTo(HttpStatus.NOT_FOUND);
 
@@ -107,7 +96,7 @@ class SignatureNotificationIT extends AbstractIntegrationTest {
     @Test
     void resendEmailIsNotSentWhenTransactionIsNotOpen() {
         insertDissolution(DissolutionStatus.PENDING);
-        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(transaction(TransactionStatus.CLOSED, COMPANY_NUMBER)))));
+        stubTransaction(transaction(TransactionStatus.CLOSED, COMPANY_NUMBER));
 
         assertThat(postResendEmail(OFFICER_ID)).isEqualTo(HttpStatus.CONFLICT);
 
@@ -117,7 +106,7 @@ class SignatureNotificationIT extends AbstractIntegrationTest {
     @Test
     void resendEmailIsNotSentWhenTransactionBelongsToDifferentCompany() {
         insertDissolution(DissolutionStatus.PENDING);
-        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(transaction(TransactionStatus.OPEN, OTHER_COMPANY_NUMBER)))));
+        stubTransaction(transaction(TransactionStatus.OPEN, OTHER_COMPANY_NUMBER));
 
         assertThat(postResendEmail(OFFICER_ID)).isEqualTo(HttpStatus.CONFLICT);
 
@@ -127,7 +116,7 @@ class SignatureNotificationIT extends AbstractIntegrationTest {
     @Test
     void resendEmailIsNotSentWhenTransactionIsNotLinkedToDissolution() {
         insertDissolution(DissolutionStatus.PENDING);
-        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(unlinkedOpenTransaction()))));
+        stubTransaction(unlinkedOpenTransaction());
 
         assertThat(postResendEmail(OFFICER_ID)).isEqualTo(HttpStatus.BAD_REQUEST);
 
