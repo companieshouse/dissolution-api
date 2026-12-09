@@ -1,38 +1,21 @@
 package uk.gov.companieshouse.integration;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
-import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 
-import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.RestTestClient;
-import uk.gov.companieshouse.api.model.transaction.Transaction;
-import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
 import uk.gov.companieshouse.fixtures.CompanyProfileApiFixtures;
-import uk.gov.companieshouse.fixtures.CreatedByTestDataBuilder;
-import uk.gov.companieshouse.fixtures.DissolutionTestDataBuilder;
 import uk.gov.companieshouse.model.enums.DissolutionStatus;
 
-class DissolutionRequestIT extends AbstractIntegrationTest {
-
-    private static final String COMPANY_NUMBER = "10001";
-    private static final String OFFICER_ID_ONE = "03333333";
-    private static final String OFFICER_ONE_EMAIL = "john@doe.com";
-    private static final String OFFICER_ID_TWO = "06666666";
-    private static final String OFFICER_TWO_EMAIL = "fred@mercure.com";
+class DissolutionRequestIT extends DissolutionITHelper {
 
     private static final String BASE_PATH = "/dissolution-request/{companyNumber}";
-    private static final String COMPANY_PROFILE_URI = "/company/" + COMPANY_NUMBER;
-    private static final String OFFICERS_URI = "/company/" + COMPANY_NUMBER + "/officers";
 
     /**
      * Tests for the GET /dissolution-request/{companyNumber} endpoint, which retrieves the dissolution application for a company.
@@ -45,7 +28,7 @@ class DissolutionRequestIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("returns 200 with the active legacy dissolution without calling the transactions API")
         void returns200WithActiveLegacyDissolution() {
-            insertDissolution(aDissolution().withActive(true));
+            insertDissolution(DissolutionStatus.PENDING, aDissolution().withActive(true));
 
             ericGet()
                     .exchange()
@@ -76,8 +59,8 @@ class DissolutionRequestIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("returns the active legacy dissolution in preference to a pending transaction dissolution")
         void returnsActiveLegacyDissolutionWhenPendingTransactionDissolutionAlsoExists() {
-            insertDissolution(aDissolution().withActive(false).withTransactionId(TRANSACTION_ID));
-            insertDissolution(aDissolution().withActive(true));
+            insertDissolution(DissolutionStatus.PENDING, aDissolution().withActive(false).withTransactionId(TRANSACTION_ID));
+            insertDissolution(DissolutionStatus.PENDING, aDissolution().withActive(true).withTransactionId(null));
 
             ericGet()
                     .exchange()
@@ -100,24 +83,12 @@ class DissolutionRequestIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("returns 401 when ERIC headers are missing")
         void returns401WithoutEricHeaders() {
-            insertDissolution(aDissolution());
+            insertDissolution(DissolutionStatus.PENDING, aDissolution());
 
             client.get().uri(BASE_PATH, COMPANY_NUMBER)
                     .exchange()
                     .expectStatus().isUnauthorized();
         }
-    }
-
-    private static DissolutionTestDataBuilder aDissolution() {
-        return DissolutionTestDataBuilder.aDissolution()
-                .withCompanyNumber(COMPANY_NUMBER)
-                .withCreatedBy(CreatedByTestDataBuilder.aCreatedBy().withUserId(ERIC_IDENTITY_VALUE).withEmail(ERIC_EMAIL))
-                .withDirectors(signatory(OFFICER_ID_ONE, OFFICER_ONE_EMAIL), signatory(OFFICER_ID_TWO, OFFICER_TWO_EMAIL))
-                .withActive(true);
-    }
-
-    private void insertDissolution(DissolutionTestDataBuilder builder) {
-        mongoTemplate.insert(builder.withStatus(DissolutionStatus.PENDING).build());
     }
 
     /**
@@ -126,30 +97,21 @@ class DissolutionRequestIT extends AbstractIntegrationTest {
      */
     private void createPendingTransactionDissolution() {
         stubTransaction(openTransaction());
-        stubFor(get(COMPANY_PROFILE_URI).willReturn(okJson(toJson(CompanyProfileApiFixtures.generateCompanyProfileApi()))));
-        stubFor(get(urlPathEqualTo(OFFICERS_URI)).willReturn(okJson(toJson(officersResponse(OFFICER_ID_ONE, OFFICER_ID_TWO)))));
+        stubCompanyProfile(CompanyProfileApiFixtures.generateCompanyProfileApi());
+        stubOfficers();
         stubPrivateTransactionUpdate();
 
-        transactionPost(DISSOLUTION_PATH)
+        authorisedPost(DISSOLUTION_PATH)
                 .exchange()
                 .expectStatus().isCreated();
 
-        transactionPost(INITIATION_PATH)
+        authorisedPost(INITIATION_PATH)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("directors", List.of(
-                        Map.of("officer_id", OFFICER_ID_ONE, "email", OFFICER_ONE_EMAIL),
-                        Map.of("officer_id", OFFICER_ID_TWO, "email", OFFICER_TWO_EMAIL))))
+                .body(initiationBody(
+                        Map.of("officer_id", OFFICER_ONE, "email", OFFICER_ONE_EMAIL),
+                        Map.of("officer_id", OFFICER_TWO, "email", OFFICER_TWO_EMAIL)))
                 .exchange()
                 .expectStatus().isNoContent();
-    }
-
-    private RestTestClient.RequestBodySpec transactionPost(String path) {
-        return client.post().uri(path, COMPANY_NUMBER, TRANSACTION_ID)
-                .headers(h -> h.addAll(ericUserHeaders(ERIC_IDENTITY_VALUE, COMPANY_NUMBER)));
-    }
-
-    private static Transaction openTransaction() {
-        return transaction(TransactionStatus.OPEN, COMPANY_NUMBER);
     }
 
     private RestTestClient.RequestHeadersSpec<?> ericGet() {
