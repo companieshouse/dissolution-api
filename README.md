@@ -26,7 +26,7 @@
 
 Integration tests start the application on a random port against a MongoDB Testcontainer, with all outbound HTTP
 stubbed by WireMock, so **Docker must be running**. The repository tests in `src/test` also use a MongoDB
-Testcontainer. To run a single IT class: `mvn verify -Dskip.unit.tests=true -Dit.test=DissolutionControllerIT`.
+Testcontainer. To run a single IT class: `mvn verify -Dskip.unit.tests=true -Dit.test=DissolutionRequestIT`.
 
 `-DskipTests=true` skips both suites; use `-Dskip.unit.tests=true` or `-Dskip.integration.tests=true` to skip one.
 
