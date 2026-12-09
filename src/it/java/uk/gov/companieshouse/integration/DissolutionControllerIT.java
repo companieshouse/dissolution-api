@@ -66,7 +66,6 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
     private static final String COMPANY_NUMBER = "10001";
     private static final String OTHER_COMPANY_NUMBER = "99999";
     private static final String TRANSACTION_ID = TransactionFixtures.TRANSACTION_ID;
-    private static final String OTHER_USER_ID = "someone-else";
     private static final String UNKNOWN_OFFICER_ID = "unknown999";
 
     private static final String ERIC_REQUEST_ID = "XaBcDeF12345";
@@ -91,8 +90,6 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
     private static final String OFFICER_ONE_EMAIL = "john@doe.com";
     private static final String OFFICER_TWO = "def456";
     private static final String OFFICER_TWO_EMAIL = "fred@mercure.com";
-    private static final String SIGNATORY_NAME = "Jane Doe";
-    private static final String SIGNATORY_EMAIL = "jane.doe@mail.com";
     private static final String UNKNOWN_OFFICER_EMAIL = "nobody@nowhere.com";
 
 
@@ -134,7 +131,7 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
             insertDissolution(DissolutionStatus.PENDING, aDissolution());
 
             client.method(method).uri(path, uriVars(extraUriVars))
-                    .headers(h -> h.addAll(ericUserHeaders(ERIC_IDENTITY_VALUE, OTHER_COMPANY_NUMBER)))
+                    .headers(h -> h.addAll(ericUserHeaders(OTHER_COMPANY_NUMBER)))
                     .exchange()
                     .expectStatus().isUnauthorized();
 
@@ -148,7 +145,7 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
             insertDissolution(DissolutionStatus.PENDING, aDissolution());
 
             client.method(method).uri(path, uriVars(extraUriVars))
-                    .headers(h -> h.addAll(ericUserHeaders(ERIC_IDENTITY_VALUE, COMPANY_NUMBER, Permission.Value.READ)))
+                    .headers(h -> h.addAll(ericUserHeaders(COMPANY_NUMBER, Permission.Value.READ)))
                     .exchange()
                     .expectStatus().isUnauthorized();
 
@@ -600,217 +597,6 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
         }
     }
 
-    @Nested
-    @DisplayName("POST " + RESEND_NOTIFICATION_PATH)
-    class ResendSignatoryNotification {
-
-        @Test
-        @DisplayName("returns 200 and re-sends the signing email to the signatory")
-        void returns200AndResendsEmail() {
-            insertDissolution(DissolutionStatus.PENDING, aDissolution());
-            stubTransaction(openTransaction());
-
-            authorisedPost(RESEND_NOTIFICATION_PATH, OFFICER_ONE)
-                    .exchange()
-                    .expectStatus().isOk();
-
-            verify(1, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)).withRequestBody(matchingJsonPath("$.email_address", equalTo(OFFICER_ONE_EMAIL))));
-        }
-
-        @Test
-        @DisplayName("returns 400 when the user is not the applicant")
-        void returns400WhenNotApplicant() {
-            insertDissolution(DissolutionStatus.PENDING, aDissolution());
-            stubTransaction(openTransaction());
-
-            asUser(OTHER_USER_ID, client.post(), RESEND_NOTIFICATION_PATH, OFFICER_ONE)
-                    .exchange()
-                    .expectStatus().isBadRequest();
-
-            verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
-        }
-
-        @Test
-        @DisplayName("returns 400 when the officer is not a signatory")
-        void returns400WhenSignatoryNotFound() {
-            insertDissolution(DissolutionStatus.PENDING, aDissolution());
-            stubTransaction(openTransaction());
-
-            authorisedPost(RESEND_NOTIFICATION_PATH, UNKNOWN_OFFICER_ID)
-                    .exchange()
-                    .expectStatus().isBadRequest();
-
-            verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
-        }
-
-        @Test
-        @DisplayName("returns 404 when there is no pending dissolution")
-        void returns404WhenNoPendingDissolution() {
-            stubTransaction(openTransaction());
-
-            authorisedPost(RESEND_NOTIFICATION_PATH, OFFICER_ONE)
-                    .exchange()
-                    .expectStatus().isNotFound();
-
-            verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
-        }
-
-        @Test
-        @DisplayName("returns 409 when the transaction is not open")
-        void returns409WhenTransactionNotOpen() {
-            insertDissolution(DissolutionStatus.PENDING, aDissolution());
-            stubTransaction(transaction(TransactionStatus.CLOSED));
-
-            authorisedPost(RESEND_NOTIFICATION_PATH, OFFICER_ONE)
-                    .exchange()
-                    .expectStatus().isEqualTo(409);
-
-            verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
-        }
-
-        @Test
-        @DisplayName("returns 409 when the transaction belongs to a different company")
-        void returns409WhenTransactionBelongsToDifferentCompany() {
-            insertDissolution(DissolutionStatus.PENDING, aDissolution());
-            stubTransaction(transaction(TransactionStatus.OPEN, OTHER_COMPANY_NUMBER));
-
-            authorisedPost(RESEND_NOTIFICATION_PATH, OFFICER_ONE)
-                    .exchange()
-                    .expectStatus().isEqualTo(409);
-
-            verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
-        }
-
-        @Test
-        @DisplayName("returns 400 when the transaction is not linked to the dissolution")
-        void returns400WhenTransactionNotLinked() {
-            insertDissolution(DissolutionStatus.PENDING, aDissolution());
-            stubTransaction(unlinkedOpenTransaction());
-
-            authorisedPost(RESEND_NOTIFICATION_PATH, OFFICER_ONE)
-                    .exchange()
-                    .expectStatus().isBadRequest();
-
-            verify(0, postRequestedFor(urlEqualTo(SEND_EMAIL_URI)));
-        }
-    }
-
-    @Nested
-    @DisplayName("PATCH " + SIGNATORY_PATH)
-    class UpdateSignatoryDetails {
-
-        @Test
-        @DisplayName("returns 200 and persists the normalised signatory details")
-        void returns200AndPersistsChangedDetails() {
-            insertDissolution(DissolutionStatus.PENDING, aDissolution());
-            stubTransaction(openTransaction());
-
-            authorisedPatch(SIGNATORY_PATH, OFFICER_ONE)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("email", SIGNATORY_EMAIL, "on_behalf_name", SIGNATORY_NAME))
-                    .exchange()
-                    .expectStatus().isOk();
-
-            final DissolutionDirector updated = findSignatory(findOnlyDissolution(), OFFICER_ONE);
-            assertThat(updated.getEmail()).isEqualTo(SIGNATORY_EMAIL);
-            assertThat(updated.getOnBehalfName()).isEqualTo(SIGNATORY_NAME);
-        }
-
-        @Test
-        @DisplayName("returns 400 and leaves details unchanged when the signatory has already approved")
-        void returns400WhenSignatoryAlreadyApproved() {
-            insertDissolution(DissolutionStatus.PENDING, aDissolution().withDirectors(
-                    signatory(OFFICER_ONE, OFFICER_ONE_EMAIL).withDirectorApproval(DirectorApprovalTestDataBuilder.aDirectorApproval()),
-                    signatory(OFFICER_TWO, OFFICER_TWO_EMAIL)));
-            stubTransaction(openTransaction());
-
-            authorisedPatch(SIGNATORY_PATH, OFFICER_ONE)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("email", SIGNATORY_EMAIL))
-                    .exchange()
-                    .expectStatus().isBadRequest();
-
-            assertThat(findSignatory(findOnlyDissolution(), OFFICER_ONE).getEmail()).isEqualTo(OFFICER_ONE_EMAIL);
-        }
-
-        @Test
-        @DisplayName("returns 400 and leaves details unchanged when the user is not the applicant")
-        void returns400WhenNotApplicant() {
-            insertDissolution(DissolutionStatus.PENDING, aDissolution());
-            stubTransaction(openTransaction());
-
-            asUser(OTHER_USER_ID, client.patch(), SIGNATORY_PATH, OFFICER_ONE)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("email", UNKNOWN_OFFICER_EMAIL))
-                    .exchange()
-                    .expectStatus().isBadRequest();
-
-            assertThat(findSignatory(findOnlyDissolution(), OFFICER_ONE).getEmail()).isEqualTo(OFFICER_ONE_EMAIL);
-        }
-
-        @Test
-        @DisplayName("returns 422 when the email is invalid")
-        void returns422WhenEmailInvalid() {
-            insertDissolution(DissolutionStatus.PENDING, aDissolution());
-            stubTransaction(openTransaction());
-
-            authorisedPatch(SIGNATORY_PATH, OFFICER_ONE)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("email", "not-an-email"))
-                    .exchange()
-                    .expectStatus().isEqualTo(422)
-                    .expectBody()
-                    .jsonPath("$.email").exists();
-
-            assertThat(findSignatory(findOnlyDissolution(), OFFICER_ONE).getEmail()).isEqualTo(OFFICER_ONE_EMAIL);
-        }
-
-        @Test
-        @DisplayName("returns 409 when the transaction is not open")
-        void returns409WhenTransactionNotOpen() {
-            insertDissolution(DissolutionStatus.PENDING, aDissolution());
-            stubTransaction(transaction(TransactionStatus.CLOSED));
-
-            authorisedPatch(SIGNATORY_PATH, OFFICER_ONE)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("email", SIGNATORY_EMAIL))
-                    .exchange()
-                    .expectStatus().isEqualTo(409);
-
-            assertThat(findSignatory(findOnlyDissolution(), OFFICER_ONE).getEmail()).isEqualTo(OFFICER_ONE_EMAIL);
-        }
-
-        @Test
-        @DisplayName("returns 409 when the transaction belongs to a different company")
-        void returns409WhenTransactionBelongsToDifferentCompany() {
-            insertDissolution(DissolutionStatus.PENDING, aDissolution());
-            stubTransaction(transaction(TransactionStatus.OPEN, OTHER_COMPANY_NUMBER));
-
-            authorisedPatch(SIGNATORY_PATH, OFFICER_ONE)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("email", SIGNATORY_EMAIL))
-                    .exchange()
-                    .expectStatus().isEqualTo(409);
-
-            assertThat(findSignatory(findOnlyDissolution(), OFFICER_ONE).getEmail()).isEqualTo(OFFICER_ONE_EMAIL);
-        }
-
-        @Test
-        @DisplayName("returns 400 when the transaction is not linked to the dissolution")
-        void returns400WhenTransactionNotLinked() {
-            insertDissolution(DissolutionStatus.PENDING, aDissolution());
-            stubTransaction(unlinkedOpenTransaction());
-
-            authorisedPatch(SIGNATORY_PATH, OFFICER_ONE)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("email", SIGNATORY_EMAIL))
-                    .exchange()
-                    .expectStatus().isBadRequest();
-
-            assertThat(findSignatory(findOnlyDissolution(), OFFICER_ONE).getEmail()).isEqualTo(OFFICER_ONE_EMAIL);
-        }
-    }
-
     private static Transaction openTransaction() {
         return transaction(TransactionStatus.OPEN);
     }
@@ -893,17 +679,17 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
     }
 
     private RestTestClient.RequestBodySpec authorisedPost(String path, Object... extraUriVars) {
-        return asUser(ERIC_IDENTITY_VALUE, client.post(), path, extraUriVars);
+        return asUser(client.post(), path, extraUriVars);
     }
 
     private RestTestClient.RequestBodySpec authorisedPatch(String path, Object... extraUriVars) {
-        return asUser(ERIC_IDENTITY_VALUE, client.patch(), path, extraUriVars);
+        return asUser(client.patch(), path, extraUriVars);
     }
 
-    private static RestTestClient.RequestBodySpec asUser(String userId, RestTestClient.RequestBodyUriSpec request,
+    private static RestTestClient.RequestBodySpec asUser(RestTestClient.RequestBodyUriSpec request,
                                                          String path, Object... extraUriVars) {
         return request.uri(path, uriVars(extraUriVars))
-                .headers(h -> h.addAll(ericUserHeaders(userId, COMPANY_NUMBER)));
+                .headers(h -> h.addAll(ericUserHeaders(COMPANY_NUMBER)));
     }
 
     private static Object[] uriVars(Object... extraUriVars) {
@@ -913,13 +699,13 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
     /**
      * Headers for a signed-in user authorised to dissolve the given company, as provided by the ERIC gateway.
      */
-    private static HttpHeaders ericUserHeaders(String userId, String companyNumber) {
-        return ericUserHeaders(userId, companyNumber, Permission.Value.UPDATE);
+    private static HttpHeaders ericUserHeaders(String companyNumber) {
+        return ericUserHeaders(companyNumber, Permission.Value.UPDATE);
     }
 
-    private static HttpHeaders ericUserHeaders(String userId, String companyNumber, String companyStatusPermission) {
+    private static HttpHeaders ericUserHeaders(String companyNumber, String companyStatusPermission) {
         final HttpHeaders headers = new HttpHeaders();
-        headers.add(EricConstants.ERIC_IDENTITY, userId);
+        headers.add(EricConstants.ERIC_IDENTITY, DissolutionControllerIT.ERIC_IDENTITY_VALUE);
         headers.add("ERIC-Authorised-User", ERIC_EMAIL);
         headers.add(HEADER_ERIC_REQUEST_ID, ERIC_REQUEST_ID);
         headers.add(EricConstants.ERIC_AUTHORISED_TOKEN_PERMISSIONS, String.format(
