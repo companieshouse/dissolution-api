@@ -24,7 +24,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static uk.gov.companieshouse.model.Constants.DISSOLUTION_BASE_URI_PATTERN;
 import static uk.gov.companieshouse.model.Constants.FILING_KIND_DS01;
-import static uk.gov.companieshouse.model.Constants.HEADER_ERIC_REQUEST_ID;
 
 import java.util.Arrays;
 import java.util.List;
@@ -44,20 +43,13 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 import uk.gov.companieshouse.api.model.company.CompanyProfileApi;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
-import uk.gov.companieshouse.api.util.security.EricConstants;
 import uk.gov.companieshouse.api.util.security.Permission;
-import uk.gov.companieshouse.fixtures.CompanyOfficerFixtures;
 import uk.gov.companieshouse.fixtures.CompanyProfileApiFixtures;
 import uk.gov.companieshouse.fixtures.CreatedByTestDataBuilder;
 import uk.gov.companieshouse.fixtures.DirectorApprovalTestDataBuilder;
-import uk.gov.companieshouse.fixtures.DissolutionDirectorTestDataBuilder;
 import uk.gov.companieshouse.fixtures.DissolutionTestDataBuilder;
-import uk.gov.companieshouse.fixtures.TransactionFixtures;
-import uk.gov.companieshouse.fixtures.TransactionTestDataBuilder;
 import uk.gov.companieshouse.model.db.dissolution.Dissolution;
 import uk.gov.companieshouse.model.db.dissolution.DissolutionDirector;
-import uk.gov.companieshouse.model.dto.companyofficers.CompanyOfficer;
-import uk.gov.companieshouse.model.dto.companyofficers.CompanyOfficersResponse;
 import uk.gov.companieshouse.model.enums.CompanyStatus;
 import uk.gov.companieshouse.model.enums.DissolutionStatus;
 
@@ -65,25 +57,13 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
 
     private static final String COMPANY_NUMBER = "10001";
     private static final String OTHER_COMPANY_NUMBER = "99999";
-    private static final String TRANSACTION_ID = TransactionFixtures.TRANSACTION_ID;
     private static final String UNKNOWN_OFFICER_ID = "unknown999";
 
-    private static final String ERIC_REQUEST_ID = "XaBcDeF12345";
-    private static final String ERIC_IDENTITY_VALUE = "user123";
-    private static final String ERIC_EMAIL = "user@mail.com";
-    private static final String ERIC_ACCESS_TOKEN = "{\"token_type\":\"Bearer\",\"access_token\":\"test-token\",\"expires_in\":3600}";
-
-    private static final String DISSOLUTION_PATH = "/company/{companyNumber}/transactions/{transactionId}/dissolution";
-    private static final String APPROVE_PATH = DISSOLUTION_PATH + "/approve";
-    private static final String INITIATION_PATH = DISSOLUTION_PATH + "/initiation";
     private static final String SIGNATORY_PATH = DISSOLUTION_PATH + "/signatories/{officerId}";
     private static final String RESEND_NOTIFICATION_PATH = SIGNATORY_PATH + "/signature-notification";
 
-    private static final String TRANSACTION_URI = "/transactions/" + TRANSACTION_ID;
-    private static final String PRIVATE_TRANSACTION_URI = "/private/transactions/" + TRANSACTION_ID;
     private static final String COMPANY_PROFILE_URI = "/company/" + COMPANY_NUMBER;
     private static final String OFFICERS_URI = "/company/" + COMPANY_NUMBER + "/officers";
-    private static final String SEND_EMAIL_URI = "/send-email";
     private static final String DOCUMENT_RENDER_URI = "/document-render/store";
 
     private static final String OFFICER_ONE = "abc123";
@@ -131,7 +111,7 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
             insertDissolution(DissolutionStatus.PENDING, aDissolution());
 
             client.method(method).uri(path, uriVars(extraUriVars))
-                    .headers(h -> h.addAll(ericUserHeaders(OTHER_COMPANY_NUMBER)))
+                    .headers(h -> h.addAll(ericUserHeaders(ERIC_IDENTITY_VALUE, OTHER_COMPANY_NUMBER)))
                     .exchange()
                     .expectStatus().isUnauthorized();
 
@@ -145,7 +125,7 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
             insertDissolution(DissolutionStatus.PENDING, aDissolution());
 
             client.method(method).uri(path, uriVars(extraUriVars))
-                    .headers(h -> h.addAll(ericUserHeaders(COMPANY_NUMBER, Permission.Value.READ)))
+                    .headers(h -> h.addAll(ericUserHeaders(ERIC_IDENTITY_VALUE, COMPANY_NUMBER, Permission.Value.READ)))
                     .exchange()
                     .expectStatus().isUnauthorized();
 
@@ -605,24 +585,8 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
         return transaction(status, COMPANY_NUMBER);
     }
 
-    private static Transaction transaction(TransactionStatus status, String companyNumber) {
-        return TransactionTestDataBuilder.aTransaction()
-                .withStatus(status)
-                .withCompanyNumber(companyNumber)
-                .withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_DS01, companyNumber))
-                .build();
-    }
-
     private static Transaction unlinkedOpenTransaction() {
-        return TransactionTestDataBuilder.aTransaction()
-                .withStatus(TransactionStatus.OPEN)
-                .withCompanyNumber(COMPANY_NUMBER)
-                .withResources(Map.of())
-                .build();
-    }
-
-    private void stubTransaction(Transaction transaction) {
-        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(transaction))));
+        return unlinkedTransaction(TransactionStatus.OPEN, COMPANY_NUMBER);
     }
 
     private void stubCompanyProfile(CompanyProfileApi companyProfile) {
@@ -630,16 +594,7 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
     }
 
     private void stubOfficers() {
-        final List<CompanyOfficer> officers = Arrays.stream(new String[]{DissolutionControllerIT.OFFICER_ONE,
-            DissolutionControllerIT.OFFICER_TWO}).map(officerId -> {
-            final CompanyOfficer officer = CompanyOfficerFixtures.generateCompanyOfficer();
-            officer.setLinks(CompanyOfficerFixtures.generateCompanyOfficerLinks(officerId));
-            return officer;
-        }).toList();
-        final CompanyOfficersResponse response = new CompanyOfficersResponse();
-
-        response.setItems(officers);
-        stubFor(get(urlPathEqualTo(OFFICERS_URI)).willReturn(okJson(toJson(response))));
+        stubFor(get(urlPathEqualTo(OFFICERS_URI)).willReturn(okJson(toJson(officersResponse(OFFICER_ONE, OFFICER_TWO)))));
     }
 
     private static DissolutionTestDataBuilder aDissolution() {
@@ -649,10 +604,6 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
                 .withCreatedBy(CreatedByTestDataBuilder.aCreatedBy().withUserId(ERIC_IDENTITY_VALUE))
                 .withDirectors(signatory(OFFICER_ONE, OFFICER_ONE_EMAIL), signatory(OFFICER_TWO, OFFICER_TWO_EMAIL))
                 .withActive(false);
-    }
-
-    private static DissolutionDirectorTestDataBuilder signatory(String officerId, String email) {
-        return DissolutionDirectorTestDataBuilder.aDissolutionDirector().withOfficerId(officerId).withEmail(email);
     }
 
     private Dissolution insertDissolution(DissolutionStatus status, DissolutionTestDataBuilder builder) {
@@ -689,31 +640,10 @@ class DissolutionControllerIT extends AbstractIntegrationTest {
     private static RestTestClient.RequestBodySpec asUser(RestTestClient.RequestBodyUriSpec request,
                                                          String path, Object... extraUriVars) {
         return request.uri(path, uriVars(extraUriVars))
-                .headers(h -> h.addAll(ericUserHeaders(COMPANY_NUMBER)));
+                .headers(h -> h.addAll(ericUserHeaders(ERIC_IDENTITY_VALUE, COMPANY_NUMBER)));
     }
 
     private static Object[] uriVars(Object... extraUriVars) {
         return Stream.concat(Stream.of(COMPANY_NUMBER, TRANSACTION_ID), Arrays.stream(extraUriVars)).toArray();
-    }
-
-    /**
-     * Headers for a signed-in user authorised to dissolve the given company, as provided by the ERIC gateway.
-     */
-    private static HttpHeaders ericUserHeaders(String companyNumber) {
-        return ericUserHeaders(companyNumber, Permission.Value.UPDATE);
-    }
-
-    private static HttpHeaders ericUserHeaders(String companyNumber, String companyStatusPermission) {
-        final HttpHeaders headers = new HttpHeaders();
-        headers.add(EricConstants.ERIC_IDENTITY, DissolutionControllerIT.ERIC_IDENTITY_VALUE);
-        headers.add("ERIC-Authorised-User", ERIC_EMAIL);
-        headers.add(HEADER_ERIC_REQUEST_ID, ERIC_REQUEST_ID);
-        headers.add(EricConstants.ERIC_AUTHORISED_TOKEN_PERMISSIONS, String.format(
-                "%s=%s %s=%s",
-                Permission.Key.COMPANY_NUMBER, companyNumber,
-                Permission.Key.COMPANY_STATUS, companyStatusPermission
-        ));
-        headers.add("ERIC-Access-Token", ERIC_ACCESS_TOKEN);
-        return headers;
     }
 }

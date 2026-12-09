@@ -12,7 +12,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static uk.gov.companieshouse.model.Constants.FILING_KIND_DS01;
-import static uk.gov.companieshouse.model.Constants.HEADER_ERIC_REQUEST_ID;
 
 import java.util.List;
 import java.util.Map;
@@ -20,23 +19,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import uk.gov.companieshouse.api.model.payment.PaymentApi;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionPayment;
 import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
-import uk.gov.companieshouse.api.util.security.EricConstants;
-import uk.gov.companieshouse.api.util.security.Permission;
-import uk.gov.companieshouse.api.util.security.SecurityConstants;
 import uk.gov.companieshouse.config.FeeConfig;
-import uk.gov.companieshouse.fixtures.CompanyOfficerFixtures;
 import uk.gov.companieshouse.fixtures.CompanyProfileApiFixtures;
 import uk.gov.companieshouse.fixtures.TransactionFixtures;
 import uk.gov.companieshouse.fixtures.TransactionTestDataBuilder;
-import uk.gov.companieshouse.model.dto.companyofficers.CompanyOfficer;
-import uk.gov.companieshouse.model.dto.companyofficers.CompanyOfficersResponse;
 
 /**
  * Exercises the payment resolution performed by the filings endpoint for credit card payments, which retrieves the
@@ -50,30 +42,17 @@ class TransactionPaymentIT extends AbstractIntegrationTest {
     private FeeConfig feeConfig;
 
     private static final String COMPANY_NUMBER = "10001";
-    private static final String TRANSACTION_ID = TransactionFixtures.TRANSACTION_ID;
     private static final String OFFICER_ID = "abc123";
     private static final String OFFICER_EMAIL = "john@doe.com";
     private static final String PAYMENT_REFERENCE = "pay-ref-123";
     private static final String PAYMENT_LINK = "/transactions/" + TRANSACTION_ID + "/payment";
     private static final String PAYMENT_SESSION_URI = "/payments/" + PAYMENT_REFERENCE;
-    private static final String TRANSACTION_URI = "/transactions/" + TRANSACTION_ID;
-    private static final String PRIVATE_TRANSACTION_URI = "/private/transactions/" + TRANSACTION_ID;
     private static final String COMPANY_PROFILE_URI = "/company/" + COMPANY_NUMBER;
     private static final String OFFICERS_URI = "/company/" + COMPANY_NUMBER + "/officers";
-    private static final String SEND_EMAIL_URI = "/send-email";
     private static final String DOCUMENT_RENDER_URI = "/document-render/store";
     private static final String CREDIT_CARD_PAYMENT_METHOD = "credit-card";
 
-    private static final String DISSOLUTION_PATH = "/company/{companyNumber}/transactions/{transactionId}/dissolution";
-    private static final String APPROVE_PATH = DISSOLUTION_PATH + "/approve";
-    private static final String INITIATION_PATH = DISSOLUTION_PATH + "/initiation";
     private static final String FILINGS_PATH = "/private/company/{companyNumber}/transactions/{transactionId}/dissolution/filings";
-
-    private static final String ERIC_IDENTITY_VALUE = "user123";
-    private static final String ERIC_EMAIL = "user@mail.com";
-    private static final String ERIC_ACCESS_TOKEN = "{\"token_type\":\"Bearer\",\"access_token\":\"test-token\",\"expires_in\":3600}";
-    private static final String IDENTITY_HEADER_VALUE = "internal-user";
-    private static final String ERIC_REQUEST_ID = "XaBcDeF12345";
 
     @BeforeEach
     void stubApis() {
@@ -128,8 +107,8 @@ class TransactionPaymentIT extends AbstractIntegrationTest {
      * paid.
      */
     private void submitDissolutionWithCreditCardPayment() {
-        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(transaction()))));
-        stubOfficers();
+        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(transaction(TransactionStatus.OPEN, COMPANY_NUMBER)))));
+        stubFor(get(urlPathEqualTo(OFFICERS_URI)).willReturn(okJson(toJson(officersResponse(OFFICER_ID)))));
 
         authorisedPost(DISSOLUTION_PATH)
                 .exchange()
@@ -148,22 +127,6 @@ class TransactionPaymentIT extends AbstractIntegrationTest {
                 .expectStatus().isNoContent();
 
         stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(transactionWithPaymentLink()))));
-    }
-
-    private void stubOfficers() {
-        final CompanyOfficer officer = CompanyOfficerFixtures.generateCompanyOfficer();
-        officer.setLinks(CompanyOfficerFixtures.generateCompanyOfficerLinks(OFFICER_ID));
-        final CompanyOfficersResponse response = new CompanyOfficersResponse();
-        response.setItems(List.of(officer));
-        stubFor(get(urlPathEqualTo(OFFICERS_URI)).willReturn(okJson(toJson(response))));
-    }
-
-    private static Transaction transaction() {
-        return TransactionTestDataBuilder.aTransaction()
-                .withStatus(TransactionStatus.OPEN)
-                .withCompanyNumber(COMPANY_NUMBER)
-                .withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_DS01, COMPANY_NUMBER))
-                .build();
     }
 
     private static Transaction transactionWithPaymentLink() {
@@ -189,39 +152,11 @@ class TransactionPaymentIT extends AbstractIntegrationTest {
 
     private RestTestClient.RequestBodySpec authorisedPost(String path) {
         return client.post().uri(path, COMPANY_NUMBER, TRANSACTION_ID)
-                .headers(h -> h.addAll(ericUserHeaders()));
+                .headers(h -> h.addAll(ericUserHeaders(ERIC_IDENTITY_VALUE, COMPANY_NUMBER)));
     }
 
     private RestTestClient.RequestBodySpec authorisedPatch() {
-        return client.patch().uri(TransactionPaymentIT.APPROVE_PATH, COMPANY_NUMBER, TRANSACTION_ID)
-                .headers(h -> h.addAll(ericUserHeaders()));
-    }
-
-    /**
-     * Headers for a signed-in user authorised to dissolve the company, as provided by the ERIC gateway.
-     */
-    private static HttpHeaders ericUserHeaders() {
-        final HttpHeaders headers = new HttpHeaders();
-        headers.add(EricConstants.ERIC_IDENTITY, ERIC_IDENTITY_VALUE);
-        headers.add("ERIC-Authorised-User", ERIC_EMAIL);
-        headers.add(HEADER_ERIC_REQUEST_ID, ERIC_REQUEST_ID);
-        headers.add(EricConstants.ERIC_AUTHORISED_TOKEN_PERMISSIONS, String.format(
-                "%s=%s %s=%s",
-                Permission.Key.COMPANY_NUMBER, COMPANY_NUMBER,
-                Permission.Key.COMPANY_STATUS, Permission.Value.UPDATE));
-        headers.add("ERIC-Access-Token", ERIC_ACCESS_TOKEN);
-        return headers;
-    }
-
-    /**
-     * Headers for an internal API-key caller, as used by the filings endpoint.
-     */
-    private static HttpHeaders apiKeyHeaders() {
-        final HttpHeaders headers = new HttpHeaders();
-        headers.add(EricConstants.ERIC_IDENTITY, IDENTITY_HEADER_VALUE);
-        headers.add(EricConstants.ERIC_IDENTITY_TYPE, SecurityConstants.API_KEY_IDENTITY_TYPE);
-        headers.add(EricConstants.ERIC_AUTHORISED_KEY_ROLES, SecurityConstants.INTERNAL_USER_ROLE);
-        headers.add(HEADER_ERIC_REQUEST_ID, ERIC_REQUEST_ID);
-        return headers;
+        return client.patch().uri(APPROVE_PATH, COMPANY_NUMBER, TRANSACTION_ID)
+                .headers(h -> h.addAll(ericUserHeaders(ERIC_IDENTITY_VALUE, COMPANY_NUMBER)));
     }
 }
