@@ -32,6 +32,8 @@ class CostsIT extends AbstractIntegrationTest {
     private static final String COSTS_PATH = "/company/{companyNumber}/transactions/{transactionId}/dissolution/costs";
     private static final String TRANSACTION_URI = "/transactions/" + TRANSACTION_ID;
     private static final String IDENTITY_HEADER_VALUE = "internal-user";
+    private static final String USER_IDENTITY_TYPE = "oauth2";
+    private static final String NON_INTERNAL_KEY_ROLES = "payments";
     private static final String ERIC_REQUEST_ID = "XaBcDeF12345";
 
     @Autowired
@@ -88,6 +90,30 @@ class CostsIT extends AbstractIntegrationTest {
                 .headers(h -> h.addAll(headers))
                 .exchange()
                 .expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void getCostsReturnsForbiddenForUserToken() {
+        insertDissolution();
+        final HttpHeaders headers = apiKeyHeaders();
+        headers.set(EricConstants.ERIC_IDENTITY_TYPE, USER_IDENTITY_TYPE);
+
+        client.get().uri(COSTS_PATH, COMPANY_NUMBER, TRANSACTION_ID)
+                .headers(h -> h.addAll(headers))
+                .exchange()
+                .expectStatus().isForbidden();
+    }
+
+    @Test
+    void getCostsReturnsForbiddenForApiKeyWithoutInternalUserRole() {
+        insertDissolution();
+        final HttpHeaders headers = apiKeyHeaders();
+        headers.set(EricConstants.ERIC_AUTHORISED_KEY_ROLES, NON_INTERNAL_KEY_ROLES);
+
+        client.get().uri(COSTS_PATH, COMPANY_NUMBER, TRANSACTION_ID)
+                .headers(h -> h.addAll(headers))
+                .exchange()
+                .expectStatus().isForbidden();
     }
 
     private void insertDissolution() {
