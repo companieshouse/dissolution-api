@@ -69,7 +69,7 @@ class FilingIT extends AbstractIntegrationTest {
                     .jsonPath("$.length()").isEqualTo(1)
                     .jsonPath("$[0].kind").exists()
                     .jsonPath("$[0].description").exists()
-                    .jsonPath("$[0].cost").isEqualTo("0");
+                    .jsonPath("$[0].cost").doesNotExist();
         }
 
         @Test
