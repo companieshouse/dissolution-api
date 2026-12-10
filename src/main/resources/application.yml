@@ -38,6 +38,7 @@ env:
 fee:
   llds01AndDs01RefundAmountPence: ${LLDS01_AND_DS01_REFUND_AMOUNT_PENCE}
   llds01AndDs01ClosingCostPounds: ${LLDS01_AND_DS01_CLOSING_COST_POUNDS}
+  dissolutionCost: ${DISSOLUTION_COST}
 
 kafka:
   api:
