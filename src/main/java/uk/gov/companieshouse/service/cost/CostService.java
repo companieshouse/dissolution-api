@@ -29,6 +29,6 @@ public class CostService {
         var company = dissolution.getCompany();
         var applicationType = dissolution.getApplicationType();
 
-        return new DissolutionCost(feeConfig.getClosingPounds(), company.getName(), company.getNumber(), applicationType.getValue());
+        return new DissolutionCost(feeConfig.getDissolutionCost(), company.getName(), company.getNumber(), applicationType.getValue());
     }
 }

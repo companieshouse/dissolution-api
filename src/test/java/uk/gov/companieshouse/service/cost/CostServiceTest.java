@@ -68,7 +68,7 @@ class CostServiceTest {
                 .build();
 
         when(dissolutionService.getDissolutionByTransactionAndCompany(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(dissolution);
-        when(feeConfig.getClosingPounds()).thenReturn("10.00");
+        when(feeConfig.getDissolutionCost()).thenReturn("10.00");
 
         var actualCost = costService.getCosts(new GetDissolutionCostsCommand(transaction, COMPANY_NUMBER, TRANSACTION_ID));
 

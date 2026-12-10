@@ -209,7 +209,7 @@ class FilingControllerTest {
         void getFiling_returnsFilingData_returnsOk() throws Exception {
             FilingApi filing = new FilingApi();
             filing.setDescription("12345678");
-            FilingApi[] response = new FilingApi[]{filing};
+            FilingApi[] response = {filing};
 
             when(filingService.generateDissolutionFiling(isA(GenerateFilingCommand.class)))
                     .thenReturn(filing);
@@ -312,7 +312,7 @@ class FilingControllerTest {
 
         @Test
         void when_dissolution_is_valid_then_OK_returned() throws Exception {
-            var dissolutionCost = new DissolutionCost("13", "ACME LTD", "12345678", "dissolution");
+            var dissolutionCost = new DissolutionCost("13.00", "ACME LTD", "12345678", "dissolution");
             when(costService.getCosts(isA(GetDissolutionCostsCommand.class))).thenReturn(dissolutionCost);
 
             mockMvc
@@ -322,7 +322,7 @@ class FilingControllerTest {
                                     .requestAttr(TRANSACTION_KEY, transaction)
                     )
                     .andExpect(status().isOk())
-                    .andExpect(content().json("[{\"amount\":\"13\",\"product_type\":\"dissolution\"}]"));
+                    .andExpect(content().json("[{\"amount\":\"13.00\",\"product_type\":\"dissolution\"}]"));
         }
 
         @Test

@@ -54,7 +54,7 @@ class CostsIT extends AbstractIntegrationTest {
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.length()").isEqualTo(1)
-                .jsonPath("$[0].amount").isEqualTo(feeConfig.getClosingPounds())
+                .jsonPath("$[0].amount").isEqualTo(feeConfig.getDissolutionCost())
                 .jsonPath("$[0].description").isEqualTo(
                         String.format(PAYMENT_DESCRIPTION, COMPANY_NAME, COMPANY_NUMBER))
                 .jsonPath("$[0].available_payment_methods[0]").isEqualTo(PAYMENT_AVAILABLE_PAYMENT_METHOD)
