@@ -1,12 +1,5 @@
 package uk.gov.companieshouse.integration;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.get;
-import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
-import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
-import static uk.gov.companieshouse.model.Constants.FILING_KIND_DS01;
-import static uk.gov.companieshouse.model.Constants.HEADER_ERIC_REQUEST_ID;
-
-import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -16,22 +9,25 @@ import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
 import uk.gov.companieshouse.api.util.security.EricConstants;
 import uk.gov.companieshouse.api.util.security.Permission;
-import uk.gov.companieshouse.api.util.security.SecurityConstants;
 import uk.gov.companieshouse.fixtures.DirectorApprovalTestDataBuilder;
 import uk.gov.companieshouse.fixtures.DissolutionDirectorTestDataBuilder;
 import uk.gov.companieshouse.fixtures.DissolutionTestDataBuilder;
-import uk.gov.companieshouse.fixtures.TransactionFixtures;
-import uk.gov.companieshouse.fixtures.TransactionTestDataBuilder;
 import uk.gov.companieshouse.model.db.dissolution.Dissolution;
 import uk.gov.companieshouse.model.db.dissolution.DissolutionCertificate;
 import uk.gov.companieshouse.model.db.payment.PaymentInformation;
 import uk.gov.companieshouse.model.enums.DissolutionStatus;
 import uk.gov.companieshouse.model.enums.PaymentMethod;
 
+/**
+ * Tests for the private filings endpoint and the validation-status endpoint.
+ *
+ * <p>Filings are only returned for a closed, linked transaction, and the filing cost is never included in the response.
+ * The filings endpoint requires an internal API key with the internal user role, whereas validation status requires a
+ * signed-in user with UPDATE on the company status permission. The nested classes group tests by endpoint.
+ */
 class FilingIT extends AbstractIntegrationTest {
 
     private static final String COMPANY_NUMBER = "10001";
-    private static final String TRANSACTION_ID = TransactionFixtures.TRANSACTION_ID;
     private static final String ACCOUNT_NUMBER = "ACC123";
     private static final String CERTIFICATE_BUCKET = "certificates-bucket";
     private static final String CERTIFICATE_KEY = "certificate-key.pdf";
@@ -40,14 +36,6 @@ class FilingIT extends AbstractIntegrationTest {
 
     private static final String FILINGS_PATH = "/private/company/{companyNumber}/transactions/{transactionId}/dissolution/filings";
     private static final String VALIDATION_STATUS_PATH = "/company/{companyNumber}/transactions/{transactionId}/dissolution/validation-status";
-    private static final String TRANSACTION_URI = "/transactions/" + TRANSACTION_ID;
-
-    private static final String IDENTITY_HEADER_VALUE = "internal-user";
-    private static final String USER_ID = "user123";
-
-    private static final String ERIC_REQUEST_ID = "XaBcDeF12345";
-    private static final String ERIC_EMAIL = "user@mail.com";
-    private static final String ERIC_ACCESS_TOKEN = "{\"token_type\":\"Bearer\",\"access_token\":\"test-token\",\"expires_in\":3600}";
 
     @BeforeEach
     void stubTransactionApi() {
@@ -276,51 +264,17 @@ class FilingIT extends AbstractIntegrationTest {
     }
 
     private static Transaction transaction(TransactionStatus status) {
-        return TransactionTestDataBuilder.aTransaction()
-                .withStatus(status)
-                .withCompanyNumber(COMPANY_NUMBER)
-                .withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_DS01, COMPANY_NUMBER))
-                .build();
+        return transaction(status, COMPANY_NUMBER);
     }
 
     private static Transaction unlinkedTransaction(TransactionStatus status) {
-        return TransactionTestDataBuilder.aTransaction()
-                .withStatus(status)
-                .withCompanyNumber(COMPANY_NUMBER)
-                .withResources(Map.of())
-                .build();
-    }
-
-    private void stubTransaction(Transaction transaction) {
-        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(transaction))));
-    }
-
-    /**
-     * Headers for an internal API-key caller, as used by the filings endpoint.
-     */
-    private static HttpHeaders apiKeyHeaders() {
-        final HttpHeaders headers = new HttpHeaders();
-        headers.add(EricConstants.ERIC_IDENTITY, IDENTITY_HEADER_VALUE);
-        headers.add(EricConstants.ERIC_IDENTITY_TYPE, SecurityConstants.API_KEY_IDENTITY_TYPE);
-        headers.add(EricConstants.ERIC_AUTHORISED_KEY_ROLES, SecurityConstants.INTERNAL_USER_ROLE);
-        headers.add(HEADER_ERIC_REQUEST_ID, ERIC_REQUEST_ID);
-        return headers;
+        return unlinkedTransaction(status, COMPANY_NUMBER);
     }
 
     /**
      * Headers for a signed-in user with the given company-status permission on the company, as provided by the ERIC gateway.
      */
     private static HttpHeaders userHeaders(String companyNumber, String companyStatusPermission) {
-        final HttpHeaders headers = new HttpHeaders();
-        headers.add(EricConstants.ERIC_IDENTITY, USER_ID);
-        headers.add("ERIC-Authorised-User", ERIC_EMAIL);
-        headers.add(HEADER_ERIC_REQUEST_ID, ERIC_REQUEST_ID);
-        headers.add(EricConstants.ERIC_AUTHORISED_TOKEN_PERMISSIONS, String.format(
-                "%s=%s %s=%s",
-                Permission.Key.COMPANY_NUMBER, companyNumber,
-                Permission.Key.COMPANY_STATUS, companyStatusPermission
-        ));
-        headers.add("ERIC-Access-Token", ERIC_ACCESS_TOKEN);
-        return headers;
+        return ericUserHeaders(ERIC_IDENTITY_VALUE, companyNumber, companyStatusPermission);
     }
 }

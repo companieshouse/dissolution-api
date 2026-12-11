@@ -1,43 +1,38 @@
 package uk.gov.companieshouse.integration;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
-import static com.github.tomakehurst.wiremock.client.WireMock.get;
-import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
-import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
-import static uk.gov.companieshouse.model.Constants.FILING_KIND_DS01;
-import static uk.gov.companieshouse.model.Constants.HEADER_ERIC_REQUEST_ID;
 
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
-import uk.gov.companieshouse.api.util.security.EricConstants;
-import uk.gov.companieshouse.api.util.security.Permission;
 import uk.gov.companieshouse.fixtures.CreatedByTestDataBuilder;
 import uk.gov.companieshouse.fixtures.DirectorApprovalTestDataBuilder;
 import uk.gov.companieshouse.fixtures.DissolutionDirectorTestDataBuilder;
 import uk.gov.companieshouse.fixtures.DissolutionTestDataBuilder;
-import uk.gov.companieshouse.fixtures.TransactionFixtures;
-import uk.gov.companieshouse.fixtures.TransactionTestDataBuilder;
 import uk.gov.companieshouse.model.db.dissolution.Dissolution;
 import uk.gov.companieshouse.model.db.dissolution.DissolutionDirector;
 import uk.gov.companieshouse.model.enums.DissolutionStatus;
 
+/**
+ * Tests for the transaction-scoped PATCH signatory endpoint.
+ *
+ * <p>Only the applicant (ERIC identity matching {@code createdBy.userId}) may update a signatory; any other caller
+ * receives 400 and the stored details are left unchanged. A changed email or on-behalf name sends a signatory email,
+ * whereas unchanged details do not. Unknown companies give 404, while transactions that are not open, belong to
+ * another company give 409, and unlinked transactions give 400.
+ */
 class SignatoriesIT extends AbstractIntegrationTest {
 
     private static final String COMPANY_NUMBER = "12345678";
-    private static final String TRANSACTION_ID = TransactionFixtures.TRANSACTION_ID;
     private static final String OFFICER_ID = "abc123";
     private static final String OFFICER_EMAIL = "john@doe.com";
     private static final String APPLICANT_USER_ID = "user123";
@@ -48,21 +43,15 @@ class SignatoriesIT extends AbstractIntegrationTest {
     private static final String OTHER_COMPANY_NUMBER = "99999";
 
     private static final String SIGNATORY_PATH = "/company/{companyNumber}/transactions/{transactionId}/dissolution/signatories/{officerId}";
-    private static final String TRANSACTION_URI = "/transactions/" + TRANSACTION_ID;
-    private static final String SEND_EMAIL_URI = "/send-email";
-
-    private static final String ERIC_REQUEST_ID = "XaBcDeF12345";
-    private static final String ERIC_EMAIL = "user@mail.com";
-    private static final String ERIC_ACCESS_TOKEN = "{\"token_type\":\"Bearer\",\"access_token\":\"test-token\",\"expires_in\":3600}";
 
     @BeforeEach
     void stubDependencies() {
-        stubFor(post(SEND_EMAIL_URI).willReturn(aResponse().withStatus(200)));
-        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(openTransaction()))));
+        stubTransaction(openTransaction());
     }
 
     @Test
     void patchSignatoryUpdatesDetailsAndSendsSignatoryEmail() {
+        stubEmailApi();
         insertDissolution(aDissolution().withOnlyDirector(signatory().withEmail(OFFICER_EMAIL)));
 
         authorisedPatch(COMPANY_NUMBER, OFFICER_ID, Map.of("email", SIGNATORY_EMAIL, "on_behalf_name", SIGNATORY_NAME))
@@ -207,24 +196,8 @@ class SignatoriesIT extends AbstractIntegrationTest {
         return transaction(TransactionStatus.OPEN, COMPANY_NUMBER);
     }
 
-    private static Transaction transaction(TransactionStatus status, String companyNumber) {
-        return TransactionTestDataBuilder.aTransaction()
-                .withStatus(status)
-                .withCompanyNumber(companyNumber)
-                .withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_DS01, companyNumber))
-                .build();
-    }
-
     private static Transaction unlinkedOpenTransaction() {
-        return TransactionTestDataBuilder.aTransaction()
-                .withStatus(TransactionStatus.OPEN)
-                .withCompanyNumber(COMPANY_NUMBER)
-                .withResources(Map.of())
-                .build();
-    }
-
-    private void stubTransaction(Transaction transaction) {
-        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(transaction))));
+        return unlinkedTransaction(TransactionStatus.OPEN, COMPANY_NUMBER);
     }
 
     private static DissolutionTestDataBuilder aDissolution() {
@@ -252,22 +225,5 @@ class SignatoriesIT extends AbstractIntegrationTest {
         assertThat(saved).isNotNull();
         assertThat(saved.getData().getDirectors()).hasSize(1);
         return saved.getData().getDirectors().getFirst();
-    }
-
-    /**
-     * Headers for a signed-in user authorised to dissolve the given company, as provided by the ERIC gateway.
-     */
-    private static HttpHeaders ericUserHeaders(String userId, String companyNumber) {
-        final HttpHeaders headers = new HttpHeaders();
-        headers.add(EricConstants.ERIC_IDENTITY, userId);
-        headers.add("ERIC-Authorised-User", ERIC_EMAIL);
-        headers.add(HEADER_ERIC_REQUEST_ID, ERIC_REQUEST_ID);
-        headers.add(EricConstants.ERIC_AUTHORISED_TOKEN_PERMISSIONS, String.format(
-                "%s=%s %s=%s",
-                Permission.Key.COMPANY_NUMBER, companyNumber,
-                Permission.Key.COMPANY_STATUS, Permission.Value.UPDATE
-        ));
-        headers.add("ERIC-Access-Token", ERIC_ACCESS_TOKEN);
-        return headers;
     }
 }
