@@ -15,14 +15,14 @@ import uk.gov.companieshouse.model.enums.DissolutionStatus;
 
 class DissolutionRequestIT extends DissolutionITHelper {
 
-    private static final String BASE_PATH = "/dissolution-request/{companyNumber}";
+    private static final String LEGACY_BASE_PATH = "/dissolution-request/{companyNumber}";
 
     /**
      * Tests for the GET /dissolution-request/{companyNumber} endpoint, which retrieves the dissolution application for a company.
      * This is the only legacy endpoint still used after migration to the transaction model.
      */
     @Nested
-    @DisplayName("GET " + BASE_PATH)
+    @DisplayName("GET " + LEGACY_BASE_PATH)
     class GetDissolutionApplication {
 
         @Test
@@ -85,7 +85,7 @@ class DissolutionRequestIT extends DissolutionITHelper {
         void returns401WithoutEricHeaders() {
             insertDissolution(DissolutionStatus.PENDING, aDissolution());
 
-            client.get().uri(BASE_PATH, COMPANY_NUMBER)
+            client.get().uri(LEGACY_BASE_PATH, COMPANY_NUMBER)
                     .exchange()
                     .expectStatus().isUnauthorized();
         }
@@ -115,7 +115,7 @@ class DissolutionRequestIT extends DissolutionITHelper {
     }
 
     private RestTestClient.RequestHeadersSpec<?> ericGet() {
-        return client.get().uri(BASE_PATH, COMPANY_NUMBER)
+        return client.get().uri(LEGACY_BASE_PATH, COMPANY_NUMBER)
                 .headers(h -> h.addAll(ericUserHeaders(ERIC_IDENTITY_VALUE, COMPANY_NUMBER)));
     }
 
