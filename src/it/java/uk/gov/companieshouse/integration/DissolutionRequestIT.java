@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import uk.gov.companieshouse.fixtures.CompanyProfileApiFixtures;
+import uk.gov.companieshouse.model.enums.ApplicationStatus;
 import uk.gov.companieshouse.model.enums.DissolutionStatus;
 
 class DissolutionRequestIT extends AbstractDissolutionIT {
@@ -28,14 +29,15 @@ class DissolutionRequestIT extends AbstractDissolutionIT {
         @Test
         @DisplayName("returns 200 with the active legacy dissolution without calling the transactions API")
         void returns200WithActiveLegacyDissolution() {
-            insertDissolution(DissolutionStatus.PENDING, aDissolution().withActive(true));
+            insertLegacyDissolution();
 
             ericGet()
                     .exchange()
                     .expectStatus().isOk()
                     .expectBody()
                     .jsonPath("$.company_number").isEqualTo(COMPANY_NUMBER)
-                    .jsonPath("$.dissolution_status").isEqualTo(DissolutionStatus.PENDING.toString().toLowerCase());
+                    .jsonPath("$.application_status").isEqualTo(ApplicationStatus.PENDING_APPROVAL.getValue())
+                    .jsonPath("$.transaction_id").doesNotExist();
 
             verify(0, getRequestedFor(urlEqualTo(TRANSACTION_URI)));
         }
@@ -60,7 +62,7 @@ class DissolutionRequestIT extends AbstractDissolutionIT {
         @DisplayName("returns the active legacy dissolution in preference to a pending transaction dissolution")
         void returnsActiveLegacyDissolutionWhenPendingTransactionDissolutionAlsoExists() {
             insertDissolution(DissolutionStatus.PENDING, aDissolution().withActive(false).withTransactionId(TRANSACTION_ID));
-            insertDissolution(DissolutionStatus.PENDING, aDissolution().withActive(true).withTransactionId(null));
+            insertLegacyDissolution();
 
             ericGet()
                     .exchange()
@@ -89,6 +91,15 @@ class DissolutionRequestIT extends AbstractDissolutionIT {
                     .exchange()
                     .expectStatus().isUnauthorized();
         }
+    }
+
+    /**
+     * Inserts a pre-migration (legacy) dissolution: `active`, with no transaction id and no top-level status.
+     * Its lifecycle is tracked by the @ApplicationStatus instead.
+     */
+    private void insertLegacyDissolution() {
+        mongoTemplate.insert(aDissolution().withActive(true).withTransactionId(null)
+                .withApplicationStatus(ApplicationStatus.PENDING_APPROVAL).build());
     }
 
     /**
