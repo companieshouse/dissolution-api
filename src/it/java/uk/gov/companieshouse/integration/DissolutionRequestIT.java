@@ -13,7 +13,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 import uk.gov.companieshouse.fixtures.CompanyProfileApiFixtures;
 import uk.gov.companieshouse.model.enums.DissolutionStatus;
 
-class DissolutionRequestIT extends DissolutionITHelper {
+class DissolutionRequestIT extends AbstractDissolutionIT {
 
     private static final String LEGACY_BASE_PATH = "/dissolution-request/{companyNumber}";
 

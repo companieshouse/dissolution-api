@@ -24,7 +24,7 @@ import uk.gov.companieshouse.model.enums.DissolutionStatus;
  * are missing, the user is not authorised for the company, or the user only has READ on company status. Add any new
  * endpoint to {@link #endpoints()} so it is covered.
  */
-class DissolutionAuthorisationIT extends DissolutionITHelper {
+class DissolutionAuthorisationIT extends AbstractDissolutionIT {
 
     private static final String SIGNATORY_PATH = DISSOLUTION_PATH + "/signatories/{officerId}";
     private static final String RESEND_NOTIFICATION_PATH = SIGNATORY_PATH + "/signature-notification";

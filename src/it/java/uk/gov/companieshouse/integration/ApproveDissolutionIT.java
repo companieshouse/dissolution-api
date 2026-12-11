@@ -18,7 +18,7 @@ import uk.gov.companieshouse.model.db.dissolution.Dissolution;
 import uk.gov.companieshouse.model.db.dissolution.DissolutionDirector;
 import uk.gov.companieshouse.model.enums.DissolutionStatus;
 
-class ApproveDissolutionIT extends DissolutionITHelper {
+class ApproveDissolutionIT extends AbstractDissolutionIT {
 
     private static final String DOCUMENT_RENDER_URI = "/document-render/store";
 

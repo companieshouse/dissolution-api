@@ -17,7 +17,7 @@ import uk.gov.companieshouse.model.db.dissolution.Dissolution;
 import uk.gov.companieshouse.model.db.dissolution.DissolutionDirector;
 import uk.gov.companieshouse.model.enums.DissolutionStatus;
 
-class InitiateDissolutionIT extends DissolutionITHelper {
+class InitiateDissolutionIT extends AbstractDissolutionIT {
 
     @Test
     @DisplayName("returns 204, moves the draft to pending and emails each signatory")

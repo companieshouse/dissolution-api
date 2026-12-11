@@ -26,7 +26,7 @@ import uk.gov.companieshouse.model.db.dissolution.Dissolution;
 import uk.gov.companieshouse.model.enums.CompanyStatus;
 import uk.gov.companieshouse.model.enums.DissolutionStatus;
 
-class CreateDraftDissolutionIT extends DissolutionITHelper {
+class CreateDraftDissolutionIT extends AbstractDissolutionIT {
 
     @Test
     @DisplayName("returns 201, persists a draft dissolution and links it to the transaction")

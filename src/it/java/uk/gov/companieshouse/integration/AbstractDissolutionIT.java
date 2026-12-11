@@ -23,7 +23,7 @@ import uk.gov.companieshouse.model.enums.DissolutionStatus;
 /**
  * Shared fixtures and helpers for the dissolution endpoint integration tests.
  */
-public abstract class DissolutionITHelper extends AbstractIntegrationTest {
+public abstract class AbstractDissolutionIT extends AbstractIntegrationTest {
 
     protected static final String COMPANY_NUMBER = "10001";
     protected static final String OTHER_COMPANY_NUMBER = "99999";
