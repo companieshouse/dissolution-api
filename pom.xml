@@ -47,9 +47,9 @@
         <!-- Companies House Internal Dependencies -->
         <ch-bom.version>0.1.42</ch-bom.version>
         <!-- Source: https://github.com/companieshouse/api-sdk-java/releases -->
-        <api-sdk-java.version>7.2.3</api-sdk-java.version>
+        <api-sdk-java.version>7.3.2</api-sdk-java.version>
         <!-- Source: https://github.com/companieshouse/private-api-sdk-java/releases -->
-        <private-api-sdk-java.version>7.2.25</private-api-sdk-java.version>
+        <private-api-sdk-java.version>7.3.3</private-api-sdk-java.version>
 
         <!-- Dependency Versions -->
         <!-- Source: https://mvnrepository.com/artifact/org.springframework.boot/spring-boot-dependencies -->
