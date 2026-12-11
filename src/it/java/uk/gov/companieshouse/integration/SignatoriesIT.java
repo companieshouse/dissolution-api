@@ -22,6 +22,14 @@ import uk.gov.companieshouse.model.db.dissolution.Dissolution;
 import uk.gov.companieshouse.model.db.dissolution.DissolutionDirector;
 import uk.gov.companieshouse.model.enums.DissolutionStatus;
 
+/**
+ * Tests for the transaction-scoped PATCH signatory endpoint.
+ *
+ * <p>Only the applicant (ERIC identity matching {@code createdBy.userId}) may update a signatory; any other caller
+ * receives 400 and the stored details are left unchanged. A changed email or on-behalf name sends a signatory email,
+ * whereas unchanged details do not. Unknown companies give 404, while transactions that are not open, belong to
+ * another company give 409, and unlinked transactions give 400.
+ */
 class SignatoriesIT extends AbstractIntegrationTest {
 
     private static final String COMPANY_NUMBER = "12345678";

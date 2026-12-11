@@ -21,6 +21,13 @@ import uk.gov.companieshouse.fixtures.DissolutionTestDataBuilder;
 import uk.gov.companieshouse.model.dto.email.MessageType;
 import uk.gov.companieshouse.model.enums.DissolutionStatus;
 
+/**
+ * Tests for the transaction-scoped signature-notification endpoint, which resends the signing email to a signatory.
+ *
+ * <p>Status codes: 400 when the caller is not the applicant, the officer is not a signatory or the transaction is not
+ * linked to the dissolution; 404 when there is no pending dissolution; 409 when the transaction is not open or belongs
+ * to another company.
+ */
 class SignatureNotificationIT extends AbstractIntegrationTest {
 
     private static final String COMPANY_NUMBER = "12345678";

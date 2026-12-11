@@ -17,6 +17,13 @@ import uk.gov.companieshouse.model.db.dissolution.Dissolution;
 import uk.gov.companieshouse.model.db.dissolution.DissolutionDirector;
 import uk.gov.companieshouse.model.enums.DissolutionStatus;
 
+/**
+ * Authorisation matrix for the dissolution endpoints listed in {@link #endpoints()}.
+ *
+ * <p>Each endpoint must return 401 and leave the stored dissolution and downstream services untouched when ERIC headers
+ * are missing, the user is not authorised for the company, or the user only has READ on company status. Add any new
+ * endpoint to {@link #endpoints()} so it is covered.
+ */
 class DissolutionAuthorisationIT extends DissolutionITHelper {
 
     private static final String SIGNATORY_PATH = DISSOLUTION_PATH + "/signatories/{officerId}";

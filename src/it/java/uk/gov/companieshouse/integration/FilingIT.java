@@ -18,6 +18,13 @@ import uk.gov.companieshouse.model.db.payment.PaymentInformation;
 import uk.gov.companieshouse.model.enums.DissolutionStatus;
 import uk.gov.companieshouse.model.enums.PaymentMethod;
 
+/**
+ * Tests for the private filings endpoint and the validation-status endpoint.
+ *
+ * <p>Filings are only returned for a closed, linked transaction, and the filing cost is never included in the response.
+ * The filings endpoint requires an internal API key with the internal user role, whereas validation status requires a
+ * signed-in user with UPDATE on the company status permission. The nested classes group tests by endpoint.
+ */
 class FilingIT extends AbstractIntegrationTest {
 
     private static final String COMPANY_NUMBER = "10001";
