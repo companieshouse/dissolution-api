@@ -122,8 +122,7 @@ public abstract class AbstractIntegrationTest {
         stubSdkClients();
     }
 
-    @BeforeEach
-    void stubEmailApi() {
+    protected void stubEmailApi() {
         stubFor(post(SEND_EMAIL_URI).willReturn(aResponse().withStatus(200)));
     }
 

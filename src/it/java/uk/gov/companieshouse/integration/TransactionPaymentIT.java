@@ -64,6 +64,7 @@ class TransactionPaymentIT extends AbstractDissolutionIT {
 
         @Test
         void getFilingsRetrievesPaymentSessionForCreditCardPaymentReference() {
+            stubEmailApi();
             submitDissolutionWithCreditCardPayment();
 
             client.get().uri(FILINGS_PATH, COMPANY_NUMBER, TRANSACTION_ID)
@@ -84,6 +85,7 @@ class TransactionPaymentIT extends AbstractDissolutionIT {
 
         @Test
         void getFilingsReturnsInternalServerErrorWhenPaymentSessionCannotBeRetrieved() {
+            stubEmailApi();
             submitDissolutionWithCreditCardPayment();
             stubFor(get(PAYMENT_SESSION_URI).willReturn(aResponse().withStatus(500)));
 

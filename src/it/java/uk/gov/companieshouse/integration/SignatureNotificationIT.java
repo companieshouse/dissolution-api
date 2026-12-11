@@ -43,6 +43,7 @@ class SignatureNotificationIT extends AbstractIntegrationTest {
 
     @Test
     void resendEmailSendsSigningEmailToTheSignatoryOnTheTransaction() {
+        stubEmailApi();
         insertDissolution(DissolutionStatus.PENDING);
         stubTransaction(openTransaction());
 
@@ -61,6 +62,7 @@ class SignatureNotificationIT extends AbstractIntegrationTest {
 
     @Test
     void resendEmailUsesTheRequestedSignatoryEmailAddress() {
+        stubEmailApi();
         insertDissolution(DissolutionStatus.PENDING);
         stubTransaction(openTransaction());
 

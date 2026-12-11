@@ -45,6 +45,7 @@ class DissolutionRequestIT extends AbstractDissolutionIT {
         @Test
         @DisplayName("returns 200 with the pending transaction dissolution")
         void returns200WithPendingTransactionDissolution() {
+            stubEmailApi();
             createPendingTransactionDissolution();
 
             ericGet()

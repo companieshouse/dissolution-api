@@ -22,6 +22,7 @@ class InitiateDissolutionIT extends AbstractDissolutionIT {
     @Test
     @DisplayName("returns 204, moves the draft to pending and emails each signatory")
     void returns204AndNotifiesSignatories() {
+        stubEmailApi();
         insertDissolution(DissolutionStatus.DRAFT, aDissolution());
         stubTransaction(openTransaction());
         stubOfficers();

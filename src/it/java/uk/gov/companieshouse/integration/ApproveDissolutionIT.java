@@ -45,6 +45,7 @@ class ApproveDissolutionIT extends AbstractDissolutionIT {
     @Test
     @DisplayName("returns 204, submits the dissolution and generates a certificate on final approval")
     void returns204AndSubmitsOnFinalApproval() {
+        stubEmailApi();
         insertDissolution(DissolutionStatus.PENDING, aDissolution().withDirectors(
                 signatory(OFFICER_ONE, OFFICER_ONE_EMAIL).withDirectorApproval(DirectorApprovalTestDataBuilder.aDirectorApproval()),
                 signatory(OFFICER_TWO, OFFICER_TWO_EMAIL)));

@@ -51,6 +51,7 @@ class SignatoriesIT extends AbstractIntegrationTest {
 
     @Test
     void patchSignatoryUpdatesDetailsAndSendsSignatoryEmail() {
+        stubEmailApi();
         insertDissolution(aDissolution().withOnlyDirector(signatory().withEmail(OFFICER_EMAIL)));
 
         authorisedPatch(COMPANY_NUMBER, OFFICER_ID, Map.of("email", SIGNATORY_EMAIL, "on_behalf_name", SIGNATORY_NAME))
