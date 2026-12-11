@@ -29,6 +29,7 @@ class FeeConfigTest {
     void testFeeConfigValueForClosingCostPounds() {
         assertEquals(PAYMENT_AMOUNT, feeConfig.getClosingPounds());
     }
+
     @Test
     void testFeeConfigValueForDissolutionCost() {
         assertEquals(DISSOLUTION_COST, feeConfig.getDissolutionCost());
