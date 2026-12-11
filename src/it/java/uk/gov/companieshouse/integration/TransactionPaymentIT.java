@@ -18,7 +18,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.client.RestTestClient;
 import uk.gov.companieshouse.api.model.payment.PaymentApi;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionPayment;
@@ -34,19 +33,16 @@ import uk.gov.companieshouse.fixtures.TransactionTestDataBuilder;
  * through the transaction-scoped endpoints, so the filing is produced from the same flow a real user follows. The
  * filing should carry the payment reference and no account number.
  */
-class TransactionPaymentIT extends AbstractIntegrationTest {
+class TransactionPaymentIT extends AbstractDissolutionIT {
 
     @Autowired
     private FeeConfig feeConfig;
 
-    private static final String COMPANY_NUMBER = "10001";
     private static final String OFFICER_ID = "abc123";
     private static final String OFFICER_EMAIL = "john@doe.com";
     private static final String PAYMENT_REFERENCE = "pay-ref-123";
     private static final String PAYMENT_LINK = "/transactions/" + TRANSACTION_ID + "/payment";
     private static final String PAYMENT_SESSION_URI = "/payments/" + PAYMENT_REFERENCE;
-    private static final String COMPANY_PROFILE_URI = "/company/" + COMPANY_NUMBER;
-    private static final String OFFICERS_URI = "/company/" + COMPANY_NUMBER + "/officers";
     private static final String DOCUMENT_RENDER_URI = "/document-render/store";
     private static final String CREDIT_CARD_PAYMENT_METHOD = "credit-card";
 
@@ -117,7 +113,7 @@ class TransactionPaymentIT extends AbstractIntegrationTest {
                 .exchange()
                 .expectStatus().isNoContent();
 
-        authorisedPatch()
+        authorisedPatch(APPROVE_PATH)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("officer_id", OFFICER_ID, "has_approved", true, "ip_address", "127.0.0.1"))
                 .exchange()
@@ -147,13 +143,4 @@ class TransactionPaymentIT extends AbstractIntegrationTest {
         return paymentSession;
     }
 
-    private RestTestClient.RequestBodySpec authorisedPost(String path) {
-        return client.post().uri(path, COMPANY_NUMBER, TRANSACTION_ID)
-                .headers(h -> h.addAll(ericUserHeaders(ERIC_IDENTITY_VALUE, COMPANY_NUMBER)));
-    }
-
-    private RestTestClient.RequestBodySpec authorisedPatch() {
-        return client.patch().uri(APPROVE_PATH, COMPANY_NUMBER, TRANSACTION_ID)
-                .headers(h -> h.addAll(ericUserHeaders(ERIC_IDENTITY_VALUE, COMPANY_NUMBER)));
-    }
 }
