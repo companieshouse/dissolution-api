@@ -82,7 +82,7 @@ public class FilingService {
         filing.setDescription(filingDescription);
         // Cost is not set on account payments to prevent automatic refunds
         if (payment.method() == PaymentMethod.CREDIT_CARD) {
-            filing.setCost(feeConfig.getClosingPounds());
+            filing.setCost(feeConfig.getDissolutionCost());
         }
         filing.setData(filingDataMapper.mapToFilingData(dissolution, payment));
         return filing;

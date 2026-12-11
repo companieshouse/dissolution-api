@@ -12,11 +12,18 @@ public class FeeConfig {
     @Value("${fee.llds01AndDs01ClosingCostPounds}")
     private String closingPounds;
 
+    @Value("${fee.dissolutionCost}")
+    private String dissolutionCost;
+
     public int getRefundAmountPence() {
         return refundAmountPence;
     }
 
     public String getClosingPounds() {
         return closingPounds;
+    }
+
+    public String getDissolutionCost() {
+        return dissolutionCost;
     }
 }
