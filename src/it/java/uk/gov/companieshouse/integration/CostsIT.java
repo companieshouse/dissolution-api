@@ -1,47 +1,33 @@
 package uk.gov.companieshouse.integration;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.get;
-import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
-import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
-import static uk.gov.companieshouse.model.Constants.FILING_KIND_DS01;
-import static uk.gov.companieshouse.model.Constants.HEADER_ERIC_REQUEST_ID;
 import static uk.gov.companieshouse.model.Constants.PAYMENT_AVAILABLE_PAYMENT_METHOD;
 import static uk.gov.companieshouse.model.Constants.PAYMENT_CLASS_OF_PAYMENT;
 import static uk.gov.companieshouse.model.Constants.PAYMENT_DESCRIPTION;
 
-import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
-import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
 import uk.gov.companieshouse.api.util.security.EricConstants;
-import uk.gov.companieshouse.api.util.security.SecurityConstants;
 import uk.gov.companieshouse.config.FeeConfig;
 import uk.gov.companieshouse.fixtures.DissolutionTestDataBuilder;
-import uk.gov.companieshouse.fixtures.TransactionFixtures;
-import uk.gov.companieshouse.fixtures.TransactionTestDataBuilder;
 import uk.gov.companieshouse.model.enums.DissolutionStatus;
 
 class CostsIT extends AbstractIntegrationTest {
 
     private static final String COMPANY_NUMBER = "10001";
     private static final String COMPANY_NAME = "ACME LTD";
-    private static final String TRANSACTION_ID = TransactionFixtures.TRANSACTION_ID;
     private static final String COSTS_PATH = "/company/{companyNumber}/transactions/{transactionId}/dissolution/costs";
-    private static final String TRANSACTION_URI = "/transactions/" + TRANSACTION_ID;
-    private static final String IDENTITY_HEADER_VALUE = "internal-user";
     private static final String USER_IDENTITY_TYPE = "oauth2";
     private static final String NON_INTERNAL_KEY_ROLES = "payments";
-    private static final String ERIC_REQUEST_ID = "XaBcDeF12345";
 
     @Autowired
     private FeeConfig feeConfig;
 
     @BeforeEach
     void stubTransactionApi() {
-        stubTransaction(linkedTransaction());
+        stubTransaction(transaction(TransactionStatus.OPEN, COMPANY_NUMBER));
     }
 
     @Test
@@ -72,7 +58,7 @@ class CostsIT extends AbstractIntegrationTest {
     @Test
     void getCostsReturnsBadRequestWhenTransactionIsNotLinkedToDissolution() {
         insertDissolution();
-        stubTransaction(unlinkedTransaction());
+        stubTransaction(unlinkedTransaction(TransactionStatus.OPEN, COMPANY_NUMBER));
 
         client.get().uri(COSTS_PATH, COMPANY_NUMBER, TRANSACTION_ID)
                 .headers(h -> h.addAll(apiKeyHeaders()))
@@ -126,35 +112,4 @@ class CostsIT extends AbstractIntegrationTest {
                 .build());
     }
 
-    private static Transaction linkedTransaction() {
-        return TransactionTestDataBuilder.aTransaction()
-                .withStatus(TransactionStatus.OPEN)
-                .withCompanyNumber(COMPANY_NUMBER)
-                .withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_DS01, COMPANY_NUMBER))
-                .build();
-    }
-
-    private static Transaction unlinkedTransaction() {
-        return TransactionTestDataBuilder.aTransaction()
-                .withStatus(TransactionStatus.OPEN)
-                .withCompanyNumber(COMPANY_NUMBER)
-                .withResources(Map.of())
-                .build();
-    }
-
-    private void stubTransaction(Transaction transaction) {
-        stubFor(get(TRANSACTION_URI).willReturn(okJson(toJson(transaction))));
-    }
-
-    /**
-     * Headers for an internal API-key caller, as used by the costs endpoint.
-     */
-    private static HttpHeaders apiKeyHeaders() {
-        final HttpHeaders headers = new HttpHeaders();
-        headers.add(EricConstants.ERIC_IDENTITY, IDENTITY_HEADER_VALUE);
-        headers.add(EricConstants.ERIC_IDENTITY_TYPE, SecurityConstants.API_KEY_IDENTITY_TYPE);
-        headers.add(EricConstants.ERIC_AUTHORISED_KEY_ROLES, SecurityConstants.INTERNAL_USER_ROLE);
-        headers.add(HEADER_ERIC_REQUEST_ID, ERIC_REQUEST_ID);
-        return headers;
-    }
 }
