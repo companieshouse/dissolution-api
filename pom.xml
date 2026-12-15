@@ -561,6 +561,7 @@
                     <!-- Test against target/classes rather than the repackaged Spring Boot jar (classes nested under BOOT-INF). -->
                     <classesDirectory>${project.build.outputDirectory}</classesDirectory>
                     <skipITs>${skip.integration.tests}</skipITs>
+                    <!--suppress UnresolvedMavenProperty -->
                     <argLine>${failsafeArgLine}</argLine>
                 </configuration>
                 <executions>
