@@ -74,7 +74,7 @@ class TransactionPaymentIT extends AbstractDissolutionIT {
                     .expectBody()
                     .jsonPath("$.length()").isEqualTo(1)
                     .jsonPath("$[0].kind").exists()
-                    .jsonPath("$[0].cost").isEqualTo(feeConfig.getClosingPounds())
+                    .jsonPath("$[0].cost").isEqualTo(feeConfig.getDissolutionCost())
                     .jsonPath("$[0].data.payment_method").isEqualTo(CREDIT_CARD_PAYMENT_METHOD)
                     .jsonPath("$[0].data.payment_reference").isEqualTo(PAYMENT_REFERENCE)
                     .jsonPath("$[0].data.account_number").doesNotExist();

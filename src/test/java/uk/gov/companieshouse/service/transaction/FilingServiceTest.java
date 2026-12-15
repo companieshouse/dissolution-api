@@ -57,7 +57,7 @@ class FilingServiceTest {
     private static final String PAYMENT_REFERENCE = "somePaymentRef";
     private static final String ACCOUNT_NUMBER = "222222";
     private static final String FILING_DESCRIPTION = "Dissolution application to strike off and dissolve a company";
-    private static final String DISSOLUTION_FEE = "10.00";
+    private static final String DISSOLUTION_FEE = "13.00";
 
     @Mock
     private DissolutionService dissolutionService;
@@ -111,7 +111,7 @@ class FilingServiceTest {
         when(dissolutionService.getDissolutionByTransactionAndCompany(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(dissolution);
         when(filingPaymentDataResolver.resolve(dissolution, transaction)).thenReturn(filingPaymentData);
         when(filingDataMapper.mapToFilingData(dissolution, filingPaymentData)).thenReturn(expectedFilingData);
-        when(feeConfig.getClosingPounds()).thenReturn(DISSOLUTION_FEE);
+        when(feeConfig.getDissolutionCost()).thenReturn(DISSOLUTION_FEE);
 
         final var response = filingService.generateDissolutionFiling(new GenerateFilingCommand(transaction, COMPANY_NUMBER, TRANSACTION_ID));
 

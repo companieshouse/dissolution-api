@@ -34,6 +34,7 @@ env:
 fee:
   llds01AndDs01RefundAmountPence: 1300
   llds01AndDs01ClosingCostPounds: 13
+  dissolutionCost: "13.00"
 
 kafka:
   broker:

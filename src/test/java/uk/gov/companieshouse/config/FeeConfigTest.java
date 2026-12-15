@@ -15,6 +15,8 @@ class FeeConfigTest {
 
     private static final String PAYMENT_AMOUNT = "13";
 
+    private static final String DISSOLUTION_COST = "13.00";
+
     @Autowired
     FeeConfig feeConfig;
 
@@ -26,6 +28,11 @@ class FeeConfigTest {
     @Test
     void testFeeConfigValueForClosingCostPounds() {
         assertEquals(PAYMENT_AMOUNT, feeConfig.getClosingPounds());
+    }
+
+    @Test
+    void testFeeConfigValueForDissolutionCost() {
+        assertEquals(DISSOLUTION_COST, feeConfig.getDissolutionCost());
     }
 
 }
