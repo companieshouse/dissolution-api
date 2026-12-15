@@ -20,7 +20,8 @@ docker-image: clean
 	mvn package -Dskip.unit.tests=true -Dskip.integration.tests=true jib:dockerBuild
 
 .PHONY: test
-test: test-unit test-integration
+test: clean
+	mvn verify
 
 .PHONY: test-unit
 test-unit: clean
