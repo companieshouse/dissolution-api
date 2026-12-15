@@ -217,4 +217,21 @@ public class Dissolution {
                 .orElseThrow(() -> new IllegalStateException("Dissolution has not been initiated: no PENDING status found in status history"))
                 : this.getCreatedBy().getDateTime();
     }
+
+    /**
+     * Permanently removes all personal and application data from this dissolution, leaving
+     * only the fields required for audit/traceability purposes (company number, status and
+     * status history). Should be called after {@link #changeStatus} has recorded the deletion
+     * so that the deletion event is captured in the status history before the underlying data
+     * is discarded.
+     */
+    public void scrubPersonalData() {
+        this.data = null;
+        this.createdBy = null;
+        this.payment = null;
+        this.certificate = null;
+        this.submission = null;
+        this.verdict = null;
+        this.company.setName(null);
+    }
 }

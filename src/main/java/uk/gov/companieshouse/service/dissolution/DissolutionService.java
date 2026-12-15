@@ -18,6 +18,7 @@ import uk.gov.companieshouse.model.db.dissolution.Dissolution;
 import uk.gov.companieshouse.model.db.dissolution.DissolutionDirector;
 import uk.gov.companieshouse.model.db.payment.PaymentInformation;
 import uk.gov.companieshouse.model.domain.CreateDraftDissolutionCommand;
+import uk.gov.companieshouse.model.domain.DeleteDissolutionAccountCommand;
 import uk.gov.companieshouse.model.domain.DissolutionDirectorApprovalCommand;
 import uk.gov.companieshouse.model.domain.DissolutionInitiationCommand;
 import uk.gov.companieshouse.model.domain.PayByAccountCommand;
@@ -41,6 +42,7 @@ import uk.gov.companieshouse.service.dissolution.validator.TransactionValidator;
 import uk.gov.companieshouse.service.payment.PaymentService;
 import uk.gov.companieshouse.service.transaction.DissolutionTransactionConfig;
 
+import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
 
@@ -156,6 +158,10 @@ public class DissolutionService {
     public Optional<Dissolution> findSubmittedDissolutionWithNoVerdict(String companyNumber) {
         return repository.findFirstByCompanyNumberAndStatusOrderBySubmittedAtDesc(companyNumber, DissolutionStatus.SUBMITTED)
                 .filter(dissolution -> !transactionService.hasVerdictBeenReached(dissolution.getTransactionId()));
+    }
+
+    public Optional<Dissolution> findDissolutionByCompanyNumber(String companyNumber) {
+        return repository.findDissolutionByCompanyNumber(companyNumber);
     }
 
     private Optional<Dissolution> findInProgressDissolutionForCompany(String companyNumber) {
@@ -320,5 +326,27 @@ public class DissolutionService {
         paymentInformation.setAccountNumber(command.accountNumber());
 
         accountPaymentService.createPayment(dissolution, paymentInformation, command.transaction());
+    }
+
+    public void deleteDissolutionAccount(DeleteDissolutionAccountCommand command) {
+        final var dissolution = findDissolutionByCompanyNumber(command.companyNumber()).orElseThrow(DissolutionNotFoundException::new);
+
+        if(!dissolution.getStatus().equals(DissolutionStatus.PENDING)){
+            throw new ConflictException("Dissolution for company " + command.companyNumber() + " is not in PENDING status");
+        }
+
+        TransactionValidator.of(command.transaction())
+                .hasStatus(TransactionStatus.OPEN)
+                .forCompany(command.companyNumber())
+                .isLinkedToDissolution(dissolution)
+                .validate();
+
+        LocalDateTime deletedAt = generateCurrentDateTime();
+        dissolution.changeStatus(DissolutionStatus.DELETED, deletedAt);
+        dissolution.scrubPersonalData();
+
+        repository.save(dissolution);
+
+        transactionService.markTransactionAsDeleted(command.transaction(), deletedAt);
     }
 }

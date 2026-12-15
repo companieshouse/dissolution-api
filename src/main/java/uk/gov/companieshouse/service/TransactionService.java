@@ -7,6 +7,7 @@ import uk.gov.companieshouse.api.handler.exception.URIValidationException;
 import uk.gov.companieshouse.api.model.transaction.Resource;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionPayment;
+import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
 import uk.gov.companieshouse.api.request.QueryParam;
 import uk.gov.companieshouse.client.ApiClientProvider;
 import uk.gov.companieshouse.exception.InternalServerErrorException;
@@ -16,6 +17,9 @@ import uk.gov.companieshouse.model.Constants;
 import uk.gov.companieshouse.service.transaction.DissolutionTransactionConfig;
 
 import java.io.IOException;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -133,6 +137,14 @@ public class TransactionService {
         linksMap.put("validation_status", uri + "/validation-status");
         linksMap.put("costs", uri + "/costs");
         return linksMap;
+    }
+
+    public void markTransactionAsDeleted(Transaction existingTransaction, LocalDateTime deletedAt) {
+        var transaction = new Transaction();
+        transaction.setId(existingTransaction.getId());
+        transaction.setStatus(TransactionStatus.DELETED);
+        transaction.setUpdatedAt(deletedAt.truncatedTo(ChronoUnit.SECONDS).toInstant(ZoneOffset.UTC).toString());
+        patchTransaction(transaction, false);
     }
 
     private void patchTransaction(Transaction transaction, boolean isForced) throws ServiceException {
