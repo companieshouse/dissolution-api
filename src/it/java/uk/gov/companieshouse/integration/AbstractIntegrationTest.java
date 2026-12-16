@@ -90,6 +90,7 @@ public abstract class AbstractIntegrationTest {
     protected static final String DISSOLUTION_PATH = "/company/{companyNumber}/transactions/{transactionId}/dissolution";
     protected static final String INITIATION_PATH = DISSOLUTION_PATH + "/initiation";
     protected static final String APPROVE_PATH = DISSOLUTION_PATH + "/approve";
+    protected static final String PAYMENT_PATH = DISSOLUTION_PATH + "/payment";
 
     @ServiceConnection
     static final MongoDBContainer mongoDBContainer = new MongoDBContainer(AbstractMongoConfig.MONGO_IMAGE).withReplicaSet();

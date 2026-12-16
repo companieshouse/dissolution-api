@@ -35,7 +35,8 @@ class DissolutionAuthorisationIT extends AbstractDissolutionIT {
                 Arguments.of(HttpMethod.PATCH, APPROVE_PATH, new Object[]{}),
                 Arguments.of(HttpMethod.POST, INITIATION_PATH, new Object[]{}),
                 Arguments.of(HttpMethod.POST, RESEND_NOTIFICATION_PATH, new Object[]{OFFICER_ONE}),
-                Arguments.of(HttpMethod.PATCH, SIGNATORY_PATH, new Object[]{OFFICER_ONE}));
+                Arguments.of(HttpMethod.PATCH, SIGNATORY_PATH, new Object[]{OFFICER_ONE}),
+                Arguments.of(HttpMethod.PATCH, PAYMENT_PATH, new Object[]{}));
     }
 
     @ParameterizedTest(name = "{0} {1}")
