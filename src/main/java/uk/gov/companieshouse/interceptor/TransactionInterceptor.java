@@ -19,7 +19,6 @@ import java.util.Map;
 import static uk.gov.companieshouse.model.Constants.TRANSACTION_ID_KEY;
 import static uk.gov.companieshouse.model.Constants.TRANSACTION_KEY;
 
-// Named explicitly to avoid clashing with Spring's @Transactional "transactionInterceptor" bean.
 @Component("dissolutionTransactionInterceptor")
 public class TransactionInterceptor implements HandlerInterceptor {
 

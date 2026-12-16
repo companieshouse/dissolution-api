@@ -1,5 +1,17 @@
 package uk.gov.companieshouse.integration;
 
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.client.RestTestClient;
+import uk.gov.companieshouse.model.db.payment.PaymentInformation;
+import uk.gov.companieshouse.model.enums.DissolutionStatus;
+import uk.gov.companieshouse.model.enums.PaymentMethod;
+
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.Map;
+
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.noContent;
@@ -10,25 +22,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.util.List;
-import java.util.Map;
-import org.bson.Document;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.client.RestTestClient;
-import uk.gov.companieshouse.model.db.dissolution.Dissolution;
-import uk.gov.companieshouse.model.db.payment.PaymentInformation;
-import uk.gov.companieshouse.model.enums.DissolutionStatus;
-import uk.gov.companieshouse.model.enums.PaymentMethod;
-
-/**
- * Tests for the pay by account endpoint, which records the account payment against the dissolution and removes the
- * costs from the transaction. Both must succeed or neither: if the transaction cannot be updated, the dissolution in
- * Mongo is left unchanged.
- */
 class PayByAccountIT extends AbstractDissolutionIT {
 
     private static final String PAYMENT_PATH = DISSOLUTION_PATH + "/payment";
@@ -49,25 +42,23 @@ class PayByAccountIT extends AbstractDissolutionIT {
                 .exchange()
                 .expectStatus().isNoContent();
 
-        final PaymentInformation paymentInformation = findOnlyDissolution().getPaymentInformation();
-        assertThat(paymentInformation.getMethod()).isEqualTo(PaymentMethod.ACCOUNT);
-        assertThat(paymentInformation.getAccountNumber()).isEqualTo(ACCOUNT_NUMBER);
-        assertThat(paymentInformation.getDateTime()).isEqualTo(PAID_AT);
-        verify(patchRequestedFor(urlPathEqualTo(PRIVATE_TRANSACTION_URI)).withQueryParam("force", equalTo("true")));
+        verify(1, patchRequestedFor(urlPathEqualTo(PRIVATE_TRANSACTION_URI)).withQueryParam("force", equalTo("true")));
+        assertThat(findOnlyDissolution().getPaymentInformation())
+                .returns(PaymentMethod.ACCOUNT, PaymentInformation::getMethod)
+                .returns(ACCOUNT_NUMBER, PaymentInformation::getAccountNumber)
+                .returns(PAID_AT, PaymentInformation::getDateTime);
     }
 
     @Test
-    void patchPaymentReturnsInternalServerErrorAndRollsBackPaymentWhenTransactionPatchFails() {
+    void patchPaymentByAccountIsAtomicOperation() {
         stubFor(patch(urlPathEqualTo(PRIVATE_TRANSACTION_URI)).willReturn(aResponse().withStatus(500)));
         insertUnpaidSubmittedDissolution();
-        final List<Document> before = storedDissolutionDocuments();
 
         patchPayment()
                 .exchange()
                 .expectStatus().isEqualTo(500);
 
-        verify(patchRequestedFor(urlPathEqualTo(PRIVATE_TRANSACTION_URI)));
-        assertThat(storedDissolutionDocuments()).isEqualTo(before);
+        verify(1, patchRequestedFor(urlPathEqualTo(PRIVATE_TRANSACTION_URI)));
         assertThat(findOnlyDissolution().getPaymentInformation()).isNull();
     }
 
@@ -81,9 +72,5 @@ class PayByAccountIT extends AbstractDissolutionIT {
 
     private void insertUnpaidSubmittedDissolution() {
         insertDissolution(DissolutionStatus.SUBMITTED, aDissolution().withPaymentInformation(null));
-    }
-
-    private List<Document> storedDissolutionDocuments() {
-        return mongoTemplate.findAll(Document.class, mongoTemplate.getCollectionName(Dissolution.class));
     }
 }

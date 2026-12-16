@@ -305,8 +305,8 @@ public class DissolutionService {
     }
 
     /**
-     * Records the account payment and removes the costs from the transaction atomically:
-     * account payment information is rolled back when the transaction update to remove the costs fails.
+     * Paying by account is an atomic operation that persist the account payment details
+     * and removes the costs resource link from the associated transaction
      */
     @Transactional
     public void handlePayByAccount(PayByAccountCommand command) {
