@@ -91,8 +91,9 @@ public abstract class AbstractIntegrationTest {
     protected static final String INITIATION_PATH = DISSOLUTION_PATH + "/initiation";
     protected static final String APPROVE_PATH = DISSOLUTION_PATH + "/approve";
 
+    // A replica set is required for the multi-document transactions used by @Transactional services.
     @ServiceConnection
-    static final MongoDBContainer mongoDBContainer = new MongoDBContainer(AbstractMongoConfig.MONGO_IMAGE);
+    static final MongoDBContainer mongoDBContainer = new MongoDBContainer(AbstractMongoConfig.MONGO_IMAGE).withReplicaSet();
 
     static {
         mongoDBContainer.start();

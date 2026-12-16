@@ -2,6 +2,7 @@ package uk.gov.companieshouse.service.dissolution;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
 import uk.gov.companieshouse.exception.ConflictException;
@@ -303,6 +304,11 @@ public class DissolutionService {
         emailService.notifySignatoryToSign(dissolution, signatoryEmail);
     }
 
+    /**
+     * Records the account payment and removes the costs from the transaction atomically:
+     * account payment information is rolled back when the transaction update to remove the costs fails.
+     */
+    @Transactional
     public void handlePayByAccount(PayByAccountCommand command) {
         final var dissolution = findSubmittedDissolutionWithNoVerdict(command.companyNumber()).orElseThrow(DissolutionNotFoundException::new);
 
