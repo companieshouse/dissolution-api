@@ -71,7 +71,7 @@ class PayByAccountIT extends AbstractDissolutionIT {
 
     @Test
     @DisplayName("returns 500 and rolls back the account payment when removing the costs from the transaction fails")
-    void patchPaymentByAccountIsAtomicOperation() {
+    void returns500AndRollsBackPaymentWhenRemovingCostsFails() {
         stubFor(patch(urlPathEqualTo(PRIVATE_TRANSACTION_URI)).willReturn(aResponse().withStatus(500)));
         insertUnpaidSubmittedDissolution();
 
