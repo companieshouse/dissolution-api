@@ -2,7 +2,6 @@ package uk.gov.companieshouse.service.dissolution;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
 import uk.gov.companieshouse.exception.ConflictException;
@@ -65,9 +64,10 @@ public class DissolutionService {
     private final DissolutionRequestMapper dissolutionRequestMapper;
     private final DissolutionEmailService emailService;
     private final FilingKindMapper filingKindMapper;
+    private final AccountPaymentService accountPaymentService;
 
     @Autowired
-    public DissolutionService(DissolutionCreator creator, DissolutionGetter getter, DissolutionPatcher patcher, DissolutionRepository repository, PaymentService paymentService, TransactionService transactionService, DissolutionResponseMapper responseMapper, Logger logger, CompanyOfficerService companyOfficerService, DissolutionRequestMapper dissolutionRequestMapper, DissolutionEmailService emailService, FilingKindMapper filingKindMapper) {
+    public DissolutionService(DissolutionCreator creator, DissolutionGetter getter, DissolutionPatcher patcher, DissolutionRepository repository, PaymentService paymentService, TransactionService transactionService, DissolutionResponseMapper responseMapper, Logger logger, CompanyOfficerService companyOfficerService, DissolutionRequestMapper dissolutionRequestMapper, DissolutionEmailService emailService, FilingKindMapper filingKindMapper, AccountPaymentService accountPaymentService) {
         this.creator = creator;
         this.getter = getter;
         this.patcher = patcher;
@@ -80,6 +80,7 @@ public class DissolutionService {
         this.dissolutionRequestMapper = dissolutionRequestMapper;
         this.emailService = emailService;
         this.filingKindMapper = filingKindMapper;
+        this.accountPaymentService = accountPaymentService;
     }
 
     public DissolutionCreateResponse create(DissolutionCreateRequest body, CompanyProfile companyProfile, Map<String, CompanyOfficer> directors, String userId, String ip, String email) {
@@ -304,11 +305,6 @@ public class DissolutionService {
         emailService.notifySignatoryToSign(dissolution, signatoryEmail);
     }
 
-    /**
-     * Paying by account is an atomic operation that persists the account payment details
-     * and removes the costs resource link from the associated transaction.
-     */
-    @Transactional
     public void handlePayByAccount(PayByAccountCommand command) {
         final var dissolution = findSubmittedDissolutionWithNoVerdict(command.companyNumber()).orElseThrow(DissolutionNotFoundException::new);
 
@@ -323,10 +319,6 @@ public class DissolutionService {
         paymentInformation.setMethod(PaymentMethod.ACCOUNT);
         paymentInformation.setAccountNumber(command.accountNumber());
 
-        dissolution.setPaymentInformation(paymentInformation);
-
-        repository.save(dissolution);
-
-        transactionService.removeCostsFromTransaction(command.transaction());
+        accountPaymentService.createPayment(dissolution, paymentInformation, command.transaction());
     }
 }
