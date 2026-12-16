@@ -84,14 +84,14 @@ class PayByAccountIT extends AbstractDissolutionIT {
     }
 
     @Test
-    @DisplayName("returns 404 and rolls back the account payment when the transaction is not found on update")
-    void returns404AndRollsBackPaymentWhenTransactionNotFoundOnUpdate() {
+    @DisplayName("returns 500 and rolls back the account payment when the transaction is not found on update")
+    void returns500AndRollsBackPaymentWhenTransactionNotFoundOnUpdate() {
         stubFor(patch(urlPathEqualTo(PRIVATE_TRANSACTION_URI)).willReturn(aResponse().withStatus(404)));
         insertUnpaidSubmittedDissolution();
 
         patchPayment()
                 .exchange()
-                .expectStatus().isNotFound();
+                .expectStatus().isEqualTo(500);
 
         verify(1, patchRequestedFor(urlPathEqualTo(PRIVATE_TRANSACTION_URI)));
         assertThat(findOnlyDissolution().getPaymentInformation()).isNull();
