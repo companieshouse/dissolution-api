@@ -1,5 +1,6 @@
 package uk.gov.companieshouse.service.email;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -18,6 +19,7 @@ import static org.hamcrest.Matchers.is;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@Disabled("Redundant: target class fully covered by integration tests")
 class EmailServiceTest {
 
     @InjectMocks

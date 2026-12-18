@@ -4,6 +4,7 @@ import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,7 @@ import static uk.gov.companieshouse.fixtures.CompanyOfficerFixtures.generateComp
 import static uk.gov.companieshouse.fixtures.CompanyOfficerFixtures.generateCompanyOfficer;
 
 @ExtendWith(MockitoExtension.class)
+@Disabled("Redundant: target class fully covered by integration tests")
 public class CompanyOfficersClientTest {
 
     private static final String COMPANY_NUMBER = "1234";

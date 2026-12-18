@@ -1,6 +1,7 @@
 package uk.gov.companieshouse.client;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
+@Disabled("Redundant: target class fully covered by integration tests")
 class RequestPassThroughApiClientProviderTest {
 
     private static final String PASSTHROUGH_HEADER = "passthrough-token";

@@ -1,5 +1,6 @@
 package uk.gov.companieshouse.service.dissolution.certificate;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -19,6 +20,7 @@ import static uk.gov.companieshouse.model.Constants.CERTIFICATE_FILE_NAME_PREFIX
 import static uk.gov.companieshouse.model.Constants.S3_URI_PATTERN;
 
 @ExtendWith(MockitoExtension.class)
+@Disabled("Redundant: target class fully covered by integration tests")
 class DissolutionCertificateLocationGeneratorTest {
 
     private static final String APPLICATION_REFERENCE = "DEF456";

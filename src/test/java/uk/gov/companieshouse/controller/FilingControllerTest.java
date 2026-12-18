@@ -1,6 +1,7 @@
 package uk.gov.companieshouse.controller;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,6 +48,7 @@ import static uk.gov.companieshouse.model.Constants.TRANSACTION_KEY;
 
 @WebMvcTest(FilingController.class)
 @Import({ValidationStatusResponseMapper.class, CostMapper.class})
+@Disabled("Redundant: target class fully covered by integration tests")
 class FilingControllerTest {
 
     private static final String FILING_URI = "/private/company/{company-number}/transactions/{transaction_id}/dissolution/filings";

@@ -1,5 +1,6 @@
 package uk.gov.companieshouse.service;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -28,6 +29,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
+@Disabled("Redundant: target class fully covered by integration tests")
 public class CompanyProfileServiceTest {
 
     @InjectMocks

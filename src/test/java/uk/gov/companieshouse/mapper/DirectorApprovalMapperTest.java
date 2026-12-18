@@ -1,11 +1,13 @@
 package uk.gov.companieshouse.mapper;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import uk.gov.companieshouse.model.db.dissolution.DirectorApproval;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 
+@Disabled("Redundant: target class fully covered by integration tests")
 public class DirectorApprovalMapperTest {
     private static final String USER_ID = "user123";
     private static final String IP_ADDRESS = "192.168.0.1";

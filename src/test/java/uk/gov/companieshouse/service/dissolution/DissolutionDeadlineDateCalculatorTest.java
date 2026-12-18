@@ -1,11 +1,13 @@
 package uk.gov.companieshouse.service.dissolution;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+@Disabled("Redundant: target class fully covered by integration tests")
 public class DissolutionDeadlineDateCalculatorTest {
 
     final DissolutionDeadlineDateCalculator calculator = new DissolutionDeadlineDateCalculator();

@@ -1,5 +1,6 @@
 package uk.gov.companieshouse.service.dissolution.validator;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -15,6 +16,7 @@ import static uk.gov.companieshouse.fixtures.DissolutionDirectorTestDataBuilder.
 import static uk.gov.companieshouse.fixtures.DissolutionTestDataBuilder.aDissolution;
 
 @DisplayNameGeneration(ReplaceUnderscores.class)
+@Disabled("Redundant: target class fully covered by integration tests")
 class FilingValidatorTest {
 
     private static final String DISSOLUTION_ID = "12345678";

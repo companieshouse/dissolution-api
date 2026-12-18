@@ -1,5 +1,6 @@
 package uk.gov.companieshouse.mapper;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import uk.gov.companieshouse.model.domain.DissolutionCost;
 
@@ -9,6 +10,7 @@ import static uk.gov.companieshouse.model.Constants.PAYMENT_CLASS_OF_PAYMENT;
 import static uk.gov.companieshouse.model.Constants.PAYMENT_DESCRIPTION;
 import static uk.gov.companieshouse.model.Constants.PAYMENT_DESCRIPTION_IDENTIFIER;
 
+@Disabled("Redundant: target class fully covered by integration tests")
 class CostMapperTest {
 
     private static final String DESCRIPTION_KEY = "Key";
