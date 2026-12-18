@@ -5,6 +5,9 @@
 dissolution:
   filingDescription: Dissolution filing
 
+feature:
+  deleteApplicationEnabled: true
+
 email:
   chsFinanceEmail: finance@example.com
   chsSupportEmail: support@example.com

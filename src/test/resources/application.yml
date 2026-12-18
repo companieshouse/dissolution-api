@@ -36,6 +36,9 @@ fee:
   llds01AndDs01ClosingCostPounds: 13
   dissolutionCost: "13.00"
 
+feature:
+  deleteApplicationEnabled: false
+
 kafka:
   broker:
     addr: kafka

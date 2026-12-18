@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
@@ -15,7 +16,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
+import uk.gov.companieshouse.config.FeatureConfig;
 import uk.gov.companieshouse.exception.ConflictException;
+import uk.gov.companieshouse.exception.FeatureNotEnabledException;
 import uk.gov.companieshouse.exception.DissolutionInvalidSignatoriesException;
 import uk.gov.companieshouse.exception.DissolutionNotFoundException;
 import uk.gov.companieshouse.exception.DissolutionNotLinkedToTransactionException;
@@ -39,6 +42,7 @@ import uk.gov.companieshouse.model.db.dissolution.DissolutionData;
 import uk.gov.companieshouse.model.db.dissolution.DissolutionDirector;
 import uk.gov.companieshouse.model.db.payment.PaymentInformation;
 import uk.gov.companieshouse.model.domain.CreateDraftDissolutionCommand;
+import uk.gov.companieshouse.model.domain.DeleteDissolutionAccountCommand;
 import uk.gov.companieshouse.model.domain.DissolutionDirectorApprovalCommand;
 import uk.gov.companieshouse.model.domain.PayByAccountCommand;
 import uk.gov.companieshouse.model.domain.ResendSignatoryNotificationCommand;
@@ -75,19 +79,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.DisplayNameGenerator.ReplaceUnderscores;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 import static uk.gov.companieshouse.api.model.transaction.TransactionStatus.CLOSED;
 import static uk.gov.companieshouse.api.model.transaction.TransactionStatus.OPEN;
 import static uk.gov.companieshouse.fixtures.CompanyOfficerFixtures.generateCompanyOfficer;
@@ -105,9 +100,7 @@ import static uk.gov.companieshouse.fixtures.TransactionFixtures.generateTransac
 import static uk.gov.companieshouse.fixtures.TransactionTestDataBuilder.aTransaction;
 import static uk.gov.companieshouse.model.Constants.DISSOLUTION_BASE_URI_PATTERN;
 import static uk.gov.companieshouse.model.Constants.FILING_KIND_DS01;
-import static uk.gov.companieshouse.model.enums.DissolutionStatus.DRAFT;
-import static uk.gov.companieshouse.model.enums.DissolutionStatus.PENDING;
-import static uk.gov.companieshouse.model.enums.DissolutionStatus.SUBMITTED;
+import static uk.gov.companieshouse.model.enums.DissolutionStatus.*;
 
 @ExtendWith(MockitoExtension.class)
 class DissolutionServiceTest {
@@ -145,6 +138,9 @@ class DissolutionServiceTest {
     private DissolutionEmailService emailService;
 
     @Mock
+    private FeatureConfig featureConfig;
+
+    @Mock
     private AccountPaymentService accountPaymentService;
 
     @Captor
@@ -166,7 +162,7 @@ class DissolutionServiceTest {
     @BeforeEach
     void setUp() {
         final var filingKindMapper = new FilingKindMapper();
-        dissolutionService = new DissolutionService(creator, getter, patcher, repository, paymentService, transactionService, responseMapper, logger, companyOfficerService, requestMapper, emailService, filingKindMapper, accountPaymentService);
+        dissolutionService = new DissolutionService(creator, getter, patcher, repository, paymentService, transactionService, responseMapper, logger, companyOfficerService, requestMapper, emailService, filingKindMapper, featureConfig);
     }
 
     @Test
@@ -1352,9 +1348,9 @@ class DissolutionServiceTest {
         private static final String OTHER_COMPANY_NUMBER = "87654321";
 
         @BeforeEach
-        void setUp() {
+        void setUp(){
             transaction = TransactionTestDataBuilder.aTransaction().withStatus(TransactionStatus.OPEN).withCompanyNumber(COMPANY_NUMBER).withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_DS01, COMPANY_NUMBER)).build();
-            patchRequest = PaymentFixtures.generatePayByAccountRequest();
+            patchRequest =  PaymentFixtures.generatePayByAccountRequest();
             command = new PayByAccountCommand(transaction, COMPANY_NUMBER, patchRequest.getAccountNumber(), patchRequest.getPaidAt());
         }
 

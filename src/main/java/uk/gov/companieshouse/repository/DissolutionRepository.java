@@ -17,8 +17,8 @@ public interface DissolutionRepository extends MongoRepository<Dissolution, Stri
     @Query("{'company.number': ?0, 'active' : true}")
     Optional<Dissolution> findByCompanyNumber(String companyNumber);
 
-    @Query("{'company.number': ?0}")
-    Optional<Dissolution> findDissolutionByCompanyNumber(String companyNumber);
+    @Query(value = "{'company.number': ?0}", exists = true)
+    boolean existsDissolutionByCompanyNumber(String companyNumber);
 
     Optional<Dissolution> findByDataApplicationReference(String applicationReferenceNumber);
 

@@ -139,14 +139,6 @@ public class TransactionService {
         return linksMap;
     }
 
-    public void markTransactionAsDeleted(Transaction existingTransaction, LocalDateTime deletedAt) {
-        var transaction = new Transaction();
-        transaction.setId(existingTransaction.getId());
-        transaction.setStatus(TransactionStatus.DELETED);
-        transaction.setUpdatedAt(deletedAt.truncatedTo(ChronoUnit.SECONDS).toInstant(ZoneOffset.UTC).toString());
-        patchTransaction(transaction, false);
-    }
-
     private void patchTransaction(Transaction transaction, boolean isForced) throws ServiceException {
         final var uri = TRANSACTIONS_PRIVATE_API_PREFIX + transaction.getId();
         List<QueryParam> queryParams = isForced ? List.of(new QueryParam("force", "true")) : new ArrayList<>();

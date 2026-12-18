@@ -4,9 +4,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
+import uk.gov.companieshouse.config.FeatureConfig;
 import uk.gov.companieshouse.exception.ConflictException;
+import uk.gov.companieshouse.exception.FeatureNotEnabledException;
 import uk.gov.companieshouse.exception.DissolutionInvalidSignatoriesException;
 import uk.gov.companieshouse.exception.DissolutionNotFoundException;
+import uk.gov.companieshouse.exception.DissolutionNotLinkedToTransactionException;
 import uk.gov.companieshouse.exception.DissolutionSignatoryNotFoundException;
 import uk.gov.companieshouse.exception.NotDissolutionApplicantException;
 import uk.gov.companieshouse.exception.NotFoundException;
@@ -66,9 +69,11 @@ public class DissolutionService {
     private final DissolutionRequestMapper dissolutionRequestMapper;
     private final DissolutionEmailService emailService;
     private final FilingKindMapper filingKindMapper;
+    private final FeatureConfig featureConfig;
     private final AccountPaymentService accountPaymentService;
 
     @Autowired
+    public DissolutionService(DissolutionCreator creator, DissolutionGetter getter, DissolutionPatcher patcher, DissolutionRepository repository, PaymentService paymentService, TransactionService transactionService, DissolutionResponseMapper responseMapper, Logger logger, CompanyOfficerService companyOfficerService, DissolutionRequestMapper dissolutionRequestMapper, DissolutionEmailService emailService, FilingKindMapper filingKindMapper, FeatureConfig featureConfig) {
     public DissolutionService(DissolutionCreator creator, DissolutionGetter getter, DissolutionPatcher patcher, DissolutionRepository repository, PaymentService paymentService, TransactionService transactionService, DissolutionResponseMapper responseMapper, Logger logger, CompanyOfficerService companyOfficerService, DissolutionRequestMapper dissolutionRequestMapper, DissolutionEmailService emailService, FilingKindMapper filingKindMapper, AccountPaymentService accountPaymentService) {
         this.creator = creator;
         this.getter = getter;
@@ -82,7 +87,7 @@ public class DissolutionService {
         this.dissolutionRequestMapper = dissolutionRequestMapper;
         this.emailService = emailService;
         this.filingKindMapper = filingKindMapper;
-        this.accountPaymentService = accountPaymentService;
+        this.featureConfig = featureConfig;
     }
 
     public DissolutionCreateResponse create(DissolutionCreateRequest body, CompanyProfile companyProfile, Map<String, CompanyOfficer> directors, String userId, String ip, String email) {
@@ -143,6 +148,22 @@ public class DissolutionService {
                 .orElseThrow(() -> new DissolutionNotFoundException(String.format("Draft dissolution not found for user %s and company number %s.", userId, companyNumber)));
     }
 
+    private Dissolution getDissolutionForDeletion(String transactionId, String companyNumber) {
+        final var dissolution = repository.findByTransactionIdAndCompanyNumber(transactionId, companyNumber);
+
+        if (dissolution.isPresent()) {
+            return dissolution.get();
+        }
+
+        if (repository.existsDissolutionByCompanyNumber(companyNumber)) {
+            throw new DissolutionNotLinkedToTransactionException(
+                    String.format("Transaction %s is not linked to the dissolution for company number %s",
+                            transactionId, companyNumber));
+        }
+
+        throw new DissolutionNotFoundException(String.format("Dissolution is not found for company number %s", companyNumber));
+    }
+
     public Optional<Dissolution> findActiveDissolution(String companyNumber) {
         return repository.findByCompanyNumber(companyNumber);
     }
@@ -158,10 +179,6 @@ public class DissolutionService {
     public Optional<Dissolution> findSubmittedDissolutionWithNoVerdict(String companyNumber) {
         return repository.findFirstByCompanyNumberAndStatusOrderBySubmittedAtDesc(companyNumber, DissolutionStatus.SUBMITTED)
                 .filter(dissolution -> !transactionService.hasVerdictBeenReached(dissolution.getTransactionId()));
-    }
-
-    public Optional<Dissolution> findDissolutionByCompanyNumber(String companyNumber) {
-        return repository.findDissolutionByCompanyNumber(companyNumber);
     }
 
     private Optional<Dissolution> findInProgressDissolutionForCompany(String companyNumber) {
@@ -329,13 +346,23 @@ public class DissolutionService {
     }
 
     public void deleteDissolutionAccount(DeleteDissolutionAccountCommand command) {
-        final var dissolution = findDissolutionByCompanyNumber(command.companyNumber()).orElseThrow(DissolutionNotFoundException::new);
+        if (!featureConfig.isDeleteApplicationEnabled()) {
+            throw new FeatureNotEnabledException("Dissolution application deletion is not enabled");
+        }
 
-        if(!dissolution.getStatus().equals(DissolutionStatus.PENDING)){
+        final var dissolution = getDissolutionForDeletion(command.transactionId(), command.companyNumber());
+
+        if(dissolution.getStatus().equals(DissolutionStatus.DELETED)) {
+            return;
+        }
+
+        if(!dissolution.getStatus().equals(DissolutionStatus.PENDING)) {
             throw new ConflictException("Dissolution for company " + command.companyNumber() + " is not in PENDING status");
         }
 
-        TransactionValidator.of(command.transaction())
+        final var transaction = transactionService.getTransaction(command.transactionId());
+
+        TransactionValidator.of(transaction)
                 .hasStatus(TransactionStatus.OPEN)
                 .forCompany(command.companyNumber())
                 .isLinkedToDissolution(dissolution)
@@ -346,7 +373,5 @@ public class DissolutionService {
         dissolution.scrubPersonalData();
 
         repository.save(dissolution);
-
-        transactionService.markTransactionAsDeleted(command.transaction(), deletedAt);
     }
 }

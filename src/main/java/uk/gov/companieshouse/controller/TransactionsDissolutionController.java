@@ -230,9 +230,9 @@ public class TransactionsDissolutionController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteDissolutionApplication(
             @PathVariable(COMPANY_NUMBER_KEY) final String companyNumber,
-            @RequestAttribute(TRANSACTION_KEY) Transaction transaction
+            @PathVariable(TRANSACTION_ID_KEY) final String transactionId
     ) {
-        final var command = new DeleteDissolutionAccountCommand(transaction, companyNumber);
+        final var command = new DeleteDissolutionAccountCommand(transactionId, companyNumber);
 
         dissolutionService.deleteDissolutionAccount(command);
     }

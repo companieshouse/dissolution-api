@@ -23,6 +23,8 @@ import static uk.gov.companieshouse.model.Constants.TRANSACTION_KEY;
 @Component("dissolutionTransactionInterceptor")
 public class TransactionInterceptor implements HandlerInterceptor {
 
+    private static final String DISSOLUTION_PATH_PATTERN =
+            "/company/{company-number}/transactions/{transaction_id}/dissolution";
     private final TransactionService transactionService;
     private final Logger logger;
 
@@ -42,6 +44,11 @@ public class TransactionInterceptor implements HandlerInterceptor {
         }
 
         try {
+            Object matchedPattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+            if ("DELETE".equalsIgnoreCase(request.getMethod())
+                    && DISSOLUTION_PATH_PATTERN.equals(matchedPattern)) {
+                return true;
+            }
             final var transaction = transactionService.getTransaction(transactionId);
             logger.info("Retrieved transaction details for: " + transactionId);
             request.setAttribute(TRANSACTION_KEY, transaction);

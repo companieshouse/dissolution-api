@@ -47,6 +47,12 @@ public class GlobalExceptionHandler {
         logger.info(String.format("[Conflict] - %s - %s", request.getRequestURL().toString(), ex.getMessage()));
     }
 
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    @ExceptionHandler(FeatureNotEnabledException.class)
+    public void handleForbidden(FeatureNotEnabledException ex, HttpServletRequest request) {
+        logger.info(String.format("[Forbidden] - %s - %s", request.getRequestURL().toString(), ex.getMessage()));
+    }
+
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     @ExceptionHandler(RuntimeException.class)
     public void handleRuntime(RuntimeException ex, HttpServletRequest request) {
