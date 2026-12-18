@@ -64,9 +64,10 @@ public class DissolutionService {
     private final DissolutionRequestMapper dissolutionRequestMapper;
     private final DissolutionEmailService emailService;
     private final FilingKindMapper filingKindMapper;
+    private final AccountPaymentService accountPaymentService;
 
     @Autowired
-    public DissolutionService(DissolutionCreator creator, DissolutionGetter getter, DissolutionPatcher patcher, DissolutionRepository repository, PaymentService paymentService, TransactionService transactionService, DissolutionResponseMapper responseMapper, Logger logger, CompanyOfficerService companyOfficerService, DissolutionRequestMapper dissolutionRequestMapper, DissolutionEmailService emailService, FilingKindMapper filingKindMapper) {
+    public DissolutionService(DissolutionCreator creator, DissolutionGetter getter, DissolutionPatcher patcher, DissolutionRepository repository, PaymentService paymentService, TransactionService transactionService, DissolutionResponseMapper responseMapper, Logger logger, CompanyOfficerService companyOfficerService, DissolutionRequestMapper dissolutionRequestMapper, DissolutionEmailService emailService, FilingKindMapper filingKindMapper, AccountPaymentService accountPaymentService) {
         this.creator = creator;
         this.getter = getter;
         this.patcher = patcher;
@@ -79,6 +80,7 @@ public class DissolutionService {
         this.dissolutionRequestMapper = dissolutionRequestMapper;
         this.emailService = emailService;
         this.filingKindMapper = filingKindMapper;
+        this.accountPaymentService = accountPaymentService;
     }
 
     public DissolutionCreateResponse create(DissolutionCreateRequest body, CompanyProfile companyProfile, Map<String, CompanyOfficer> directors, String userId, String ip, String email) {
@@ -317,10 +319,6 @@ public class DissolutionService {
         paymentInformation.setMethod(PaymentMethod.ACCOUNT);
         paymentInformation.setAccountNumber(command.accountNumber());
 
-        dissolution.setPaymentInformation(paymentInformation);
-
-        repository.save(dissolution);
-
-        transactionService.removeCostsFromTransaction(command.transaction());
+        accountPaymentService.createPayment(dissolution, paymentInformation, command.transaction());
     }
 }

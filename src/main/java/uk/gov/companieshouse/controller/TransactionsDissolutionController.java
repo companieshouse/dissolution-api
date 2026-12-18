@@ -201,7 +201,9 @@ public class TransactionsDissolutionController {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Payment Status Updated"),
             @ApiResponse(responseCode = "400", description = "Wrong status of Dissolution Application"),
-            @ApiResponse(responseCode = "404", description = "Dissolution Application not found")
+            @ApiResponse(responseCode = "404", description = "Dissolution Application not found"),
+            @ApiResponse(responseCode = "409", description = "Transaction is not open, closed pending payment, or is not associated with the company", content = @Content),
+            @ApiResponse(responseCode = "500", description = "Internal Server Error")
     })
     @PatchMapping("/payment")
     @ResponseStatus(HttpStatus.NO_CONTENT)

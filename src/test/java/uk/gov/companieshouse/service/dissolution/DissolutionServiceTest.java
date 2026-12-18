@@ -75,10 +75,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.DisplayNameGenerator.ReplaceUnderscores;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static uk.gov.companieshouse.api.model.transaction.TransactionStatus.CLOSED;
 import static uk.gov.companieshouse.api.model.transaction.TransactionStatus.OPEN;
 import static uk.gov.companieshouse.fixtures.CompanyOfficerFixtures.generateCompanyOfficer;
@@ -96,7 +105,9 @@ import static uk.gov.companieshouse.fixtures.TransactionFixtures.generateTransac
 import static uk.gov.companieshouse.fixtures.TransactionTestDataBuilder.aTransaction;
 import static uk.gov.companieshouse.model.Constants.DISSOLUTION_BASE_URI_PATTERN;
 import static uk.gov.companieshouse.model.Constants.FILING_KIND_DS01;
-import static uk.gov.companieshouse.model.enums.DissolutionStatus.*;
+import static uk.gov.companieshouse.model.enums.DissolutionStatus.DRAFT;
+import static uk.gov.companieshouse.model.enums.DissolutionStatus.PENDING;
+import static uk.gov.companieshouse.model.enums.DissolutionStatus.SUBMITTED;
 
 @ExtendWith(MockitoExtension.class)
 class DissolutionServiceTest {
@@ -133,8 +144,14 @@ class DissolutionServiceTest {
     @Mock
     private DissolutionEmailService emailService;
 
+    @Mock
+    private AccountPaymentService accountPaymentService;
+
     @Captor
     private ArgumentCaptor<Dissolution> dissolutionCaptor;
+
+    @Captor
+    private ArgumentCaptor<PaymentInformation> paymentInformationCaptor;
 
     public static final String COMPANY_NUMBER = "12345678";
     public static final String APPLICATION_REFERENCE = "XYZ456";
@@ -149,7 +166,7 @@ class DissolutionServiceTest {
     @BeforeEach
     void setUp() {
         final var filingKindMapper = new FilingKindMapper();
-        dissolutionService = new DissolutionService(creator, getter, patcher, repository, paymentService, transactionService, responseMapper, logger, companyOfficerService, requestMapper, emailService, filingKindMapper);
+        dissolutionService = new DissolutionService(creator, getter, patcher, repository, paymentService, transactionService, responseMapper, logger, companyOfficerService, requestMapper, emailService, filingKindMapper, accountPaymentService);
     }
 
     @Test
@@ -1335,9 +1352,9 @@ class DissolutionServiceTest {
         private static final String OTHER_COMPANY_NUMBER = "87654321";
 
         @BeforeEach
-        void setUp(){
+        void setUp() {
             transaction = TransactionTestDataBuilder.aTransaction().withStatus(TransactionStatus.OPEN).withCompanyNumber(COMPANY_NUMBER).withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_DS01, COMPANY_NUMBER)).build();
-            patchRequest =  PaymentFixtures.generatePayByAccountRequest();
+            patchRequest = PaymentFixtures.generatePayByAccountRequest();
             command = new PayByAccountCommand(transaction, COMPANY_NUMBER, patchRequest.getAccountNumber(), patchRequest.getPaidAt());
         }
 
@@ -1384,7 +1401,7 @@ class DissolutionServiceTest {
         }
 
         @Test
-        void when_dissolution_is_linked_and_transaction_is_validated_payment_info_is_saved_and_costs_is_removed_from_transaction_in_handlePayByAccount() {
+        void when_dissolution_is_linked_and_transaction_is_validated_then_account_payment_is_created_in_handlePayByAccount() {
 
             var dissolution = DissolutionFixtures.generateDissolution();
             dissolution.setTransactionId(TRANSACTION_ID);
@@ -1393,12 +1410,11 @@ class DissolutionServiceTest {
 
             dissolutionService.handlePayByAccount(command);
 
-            verify(repository).save(dissolutionCaptor.capture());
-            var savedPaymentInfo = dissolutionCaptor.getValue().getPaymentInformation();
+            verify(accountPaymentService).createPayment(eq(dissolution), paymentInformationCaptor.capture(), eq(transaction));
+            var savedPaymentInfo = paymentInformationCaptor.getValue();
             assertThat(savedPaymentInfo.getMethod()).isEqualTo(PaymentMethod.ACCOUNT);
             assertThat(savedPaymentInfo.getAccountNumber()).isEqualTo(command.accountNumber());
             assertThat(savedPaymentInfo.getDateTime()).isEqualTo(command.paidAt().toLocalDateTime());
-            verify(transactionService, times(1)).removeCostsFromTransaction(transaction);
         }
     }
 }
