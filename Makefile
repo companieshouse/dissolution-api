@@ -22,7 +22,7 @@ docker-image: clean
 .PHONY: test
 test: test-unit
 
-# Runs unit tests and integration tests (mvn verify) so the JaCoCo reports used by
+# Workaround: Runs unit tests and integration tests (mvn verify) so the JaCoCo reports used by
 # the concourse PR analysis (ci-concourse-resources pull-request-analysis) include IT coverage.
 .PHONY: test-unit
 test-unit: clean
