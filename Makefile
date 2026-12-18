@@ -20,11 +20,13 @@ docker-image: clean
 	mvn package -Dskip.unit.tests=true -Dskip.integration.tests=true jib:dockerBuild
 
 .PHONY: test
-test: test-unit test-integration
+test: test-unit
 
+# Workaround: Runs unit tests and integration tests (mvn verify) so the JaCoCo reports used by
+# the concourse PR analysis (ci-concourse-resources pull-request-analysis) include IT coverage.
 .PHONY: test-unit
 test-unit: clean
-	mvn test
+	mvn verify -Dskip.unit.tests=false -Dskip.integration.tests=false
 
 .PHONY: test-integration
 test-integration: clean
@@ -57,5 +59,5 @@ sonar:
 
 .PHONY: sonar-pr-analysis
 sonar-pr-analysis:
-	mvn verify sonar:sonar	-P sonar-pr-analysis
+	mvn verify sonar:sonar -P sonar-pr-analysis
 

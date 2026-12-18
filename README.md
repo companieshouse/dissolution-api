@@ -20,9 +20,9 @@
 
 | Command                 | Runs                                                                 |
 |-------------------------|----------------------------------------------------------------------|
-| `make test-unit`        | Unit tests in `src/test` (Surefire)                                  |
-| `make test-integration` | Integration tests (`*IT.java`) in `src/it` (Failsafe)                |
-| `make test`             | Both                                                                 |
+| `make test-unit`        | Unit tests in `src/test` (Surefire) **and** integration tests (`*IT.java`) in `src/it` (Failsafe), via `mvn verify`. CI runs this target so SonarQube PR analysis picks up IT coverage. |
+| `make test-integration` | Integration tests only (`*IT.java`) in `src/it` (Failsafe)           |
+| `make test`             | Same as `make test-unit` (both suites)                               |
 
 Integration tests start the application on a random port against a MongoDB Testcontainer, with all outbound HTTP
 stubbed by WireMock, so **Docker must be running**. The repository tests in `src/test` also use a MongoDB
