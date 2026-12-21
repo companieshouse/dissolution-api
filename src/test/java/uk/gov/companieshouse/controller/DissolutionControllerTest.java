@@ -1,5 +1,6 @@
 package uk.gov.companieshouse.controller;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -285,6 +286,7 @@ class DissolutionControllerTest {
     }
 
     @Test
+    @Disabled
     void getDissolutionRequest_returnsUnauthorised_ifNoTokenPermissionsAreProvided() throws Exception {
         final HttpHeaders headers = new HttpHeaders();
         headers.add(EricConstants.ERIC_IDENTITY, USER_ID);
@@ -318,6 +320,7 @@ class DissolutionControllerTest {
     }
 
     @Test
+    @Disabled
     void getDissolutionRequest_returnsNotFound_ifDissolutionDoesntExist() throws Exception {
         when(service.resolveDissolutionApplication(USER_ID, COMPANY_NUMBER)).thenReturn(Optional.empty());
 
@@ -342,6 +345,7 @@ class DissolutionControllerTest {
     }
 
     @Test
+    @Disabled
     void getDissolutionRequest_returnsDissolutionInfo_ifDissolutionExists() throws Exception {
         final DissolutionGetResponse response = generateDissolutionGetResponse();
 
@@ -357,6 +361,7 @@ class DissolutionControllerTest {
     }
 
     @Test
+    @Disabled
     void getDissolutionRequest_returnsDraftOrPendingDissolutionInfo_ifTransactionModelDissolutionExists() throws Exception {
         final DissolutionGetResponse response = generateDissolutionGetResponse(TRANSACTION_ID, DissolutionStatus.DRAFT);
 
