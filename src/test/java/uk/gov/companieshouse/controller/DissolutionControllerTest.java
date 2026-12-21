@@ -1,6 +1,5 @@
 package uk.gov.companieshouse.controller;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -21,10 +20,8 @@ import uk.gov.companieshouse.model.dto.companyprofile.CompanyProfile;
 import uk.gov.companieshouse.model.dto.dissolution.DirectorRequest;
 import uk.gov.companieshouse.model.dto.dissolution.DissolutionCreateRequest;
 import uk.gov.companieshouse.model.dto.dissolution.DissolutionCreateResponse;
-import uk.gov.companieshouse.model.dto.dissolution.DissolutionGetResponse;
 import uk.gov.companieshouse.model.dto.dissolution.DissolutionPatchRequest;
 import uk.gov.companieshouse.model.dto.dissolution.DissolutionPatchResponse;
-import uk.gov.companieshouse.model.enums.DissolutionStatus;
 import uk.gov.companieshouse.service.CompanyOfficerService;
 import uk.gov.companieshouse.service.CompanyProfileService;
 import uk.gov.companieshouse.service.TransactionService;
@@ -50,12 +47,10 @@ import static uk.gov.companieshouse.fixtures.CompanyProfileFixtures.generateComp
 import static uk.gov.companieshouse.fixtures.DissolutionFixtures.generateDirectorRequest;
 import static uk.gov.companieshouse.fixtures.DissolutionFixtures.generateDissolutionCreateRequest;
 import static uk.gov.companieshouse.fixtures.DissolutionFixtures.generateDissolutionCreateResponse;
-import static uk.gov.companieshouse.fixtures.DissolutionFixtures.generateDissolutionGetResponse;
 import static uk.gov.companieshouse.fixtures.DissolutionFixtures.generateDissolutionPatchRequest;
 import static uk.gov.companieshouse.fixtures.DissolutionFixtures.generateDissolutionPatchResponse;
-import static uk.gov.companieshouse.fixtures.TransactionFixtures.TRANSACTION_ID;
 
-@SuppressWarnings({"unchecked", "UastIncorrectHttpHeaderInspection"})
+@SuppressWarnings({"unchecked"})
 @WebMvcTest(DissolutionController.class)
 class DissolutionControllerTest {
 
@@ -286,21 +281,6 @@ class DissolutionControllerTest {
     }
 
     @Test
-    @Disabled
-    void getDissolutionRequest_returnsUnauthorised_ifNoTokenPermissionsAreProvided() throws Exception {
-        final HttpHeaders headers = new HttpHeaders();
-        headers.add(EricConstants.ERIC_IDENTITY, USER_ID);
-        headers.add(AUTHORISED_USER_HEADER, EMAIL);
-
-        mockMvc
-                .perform(
-                        get(DISSOLUTION_URI, COMPANY_NUMBER)
-                                .contentType(MediaType.APPLICATION_JSON_VALUE)
-                                .headers(headers))
-                .andExpect(status().isUnauthorized());
-    }
-
-    @Test
     void getDissolutionRequest_returnsUnauthorised_ifCompanyNumberTokenPermissionDoesNotMatchUri() throws Exception {
         final HttpHeaders headers = new HttpHeaders();
         headers.add(EricConstants.ERIC_IDENTITY, USER_ID);
@@ -320,19 +300,6 @@ class DissolutionControllerTest {
     }
 
     @Test
-    @Disabled
-    void getDissolutionRequest_returnsNotFound_ifDissolutionDoesntExist() throws Exception {
-        when(service.resolveDissolutionApplication(USER_ID, COMPANY_NUMBER)).thenReturn(Optional.empty());
-
-        mockMvc
-                .perform(
-                        get(DISSOLUTION_URI, COMPANY_NUMBER)
-                                .contentType(MediaType.APPLICATION_JSON_VALUE)
-                                .headers(createHttpHeaders()))
-                .andExpect(status().isNotFound());
-    }
-
-    @Test
     void getDissolutionRequest_returnsNotFound_ifDissolutionNoLongerExistsWhenReconcilingPayment() throws Exception {
         when(service.resolveDissolutionApplication(USER_ID, COMPANY_NUMBER)).thenThrow(new NotFoundException("not found"));
 
@@ -342,38 +309,6 @@ class DissolutionControllerTest {
                                 .contentType(MediaType.APPLICATION_JSON_VALUE)
                                 .headers(createHttpHeaders()))
                 .andExpect(status().isNotFound());
-    }
-
-    @Test
-    @Disabled
-    void getDissolutionRequest_returnsDissolutionInfo_ifDissolutionExists() throws Exception {
-        final DissolutionGetResponse response = generateDissolutionGetResponse();
-
-        when(service.resolveDissolutionApplication(USER_ID, COMPANY_NUMBER)).thenReturn(Optional.of(response));
-
-        mockMvc
-                .perform(
-                        get(DISSOLUTION_URI, COMPANY_NUMBER)
-                                .contentType(MediaType.APPLICATION_JSON_VALUE)
-                                .headers(createHttpHeaders()))
-                .andExpect(status().isOk())
-                .andExpect(content().json(asJsonString(response)));
-    }
-
-    @Test
-    @Disabled
-    void getDissolutionRequest_returnsDraftOrPendingDissolutionInfo_ifTransactionModelDissolutionExists() throws Exception {
-        final DissolutionGetResponse response = generateDissolutionGetResponse(TRANSACTION_ID, DissolutionStatus.DRAFT);
-
-        when(service.resolveDissolutionApplication(USER_ID, COMPANY_NUMBER)).thenReturn(Optional.of(response));
-
-        mockMvc
-                .perform(
-                        get(DISSOLUTION_URI, COMPANY_NUMBER)
-                                .contentType(MediaType.APPLICATION_JSON_VALUE)
-                                .headers(createHttpHeaders()))
-                .andExpect(status().isOk())
-                .andExpect(content().json(asJsonString(response)));
     }
 
     @Test
