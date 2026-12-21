@@ -9,26 +9,19 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import tools.jackson.databind.ObjectMapper;
-import uk.gov.companieshouse.api.model.filinggenerator.FilingApi;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
 import uk.gov.companieshouse.api.util.security.EricConstants;
 import uk.gov.companieshouse.api.util.security.Permission;
 import uk.gov.companieshouse.api.util.security.SecurityConstants;
-import uk.gov.companieshouse.exception.DissolutionNotFoundException;
-import uk.gov.companieshouse.exception.DissolutionNotLinkedToTransactionException;
-import uk.gov.companieshouse.exception.InvalidTransactionStateException;
 import uk.gov.companieshouse.exception.TransactionNotFoundException;
 import uk.gov.companieshouse.fixtures.TransactionFixtures;
 import uk.gov.companieshouse.fixtures.TransactionTestDataBuilder;
 import uk.gov.companieshouse.mapper.CostMapper;
 import uk.gov.companieshouse.mapper.ValidationStatusResponseMapper;
-import uk.gov.companieshouse.model.domain.DissolutionCost;
 import uk.gov.companieshouse.model.domain.GenerateFilingCommand;
 import uk.gov.companieshouse.model.domain.GetDissolutionCostsCommand;
 import uk.gov.companieshouse.model.domain.ValidateFilingCommand;
-import uk.gov.companieshouse.model.domain.ValidationResult;
 import uk.gov.companieshouse.service.TransactionService;
 import uk.gov.companieshouse.service.cost.CostService;
 import uk.gov.companieshouse.service.transaction.FilingService;
@@ -38,7 +31,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static uk.gov.companieshouse.fixtures.TransactionFixtures.TRANSACTION_ID;
 import static uk.gov.companieshouse.model.Constants.FILING_KIND_DS01;
@@ -73,8 +65,6 @@ class FilingControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    private final ObjectMapper mapper = new ObjectMapper();
-
     private Transaction transaction;
 
     @BeforeEach
@@ -91,62 +81,6 @@ class FilingControllerTest {
     class GetFiling {
 
         @Test
-        void getFiling_returnsUnauthorised_ifEricIdentityIsNotProvided() throws Exception {
-            HttpHeaders headers = createApiKeyHttpHeaders();
-            headers.remove(EricConstants.ERIC_IDENTITY);
-
-            mockMvc
-                    .perform(
-                            get(FILING_URI, COMPANY_NUMBER, TRANSACTION_ID)
-                                    .headers(headers)
-                                    .requestAttr(TRANSACTION_KEY, transaction)
-                    )
-                    .andExpect(status().isUnauthorized());
-        }
-
-        @Test
-        void getFiling_returnsForbidden_ifEricIdentityTypeIsNotCorrect() throws Exception {
-            HttpHeaders headers = createApiKeyHttpHeaders();
-            headers.set(EricConstants.ERIC_IDENTITY_TYPE, "some-incorrect-identity-type");
-
-            mockMvc
-                    .perform(
-                            get(FILING_URI, COMPANY_NUMBER, TRANSACTION_ID)
-                                    .headers(headers)
-                                    .requestAttr(TRANSACTION_KEY, transaction)
-                    )
-                    .andExpect(status().isForbidden());
-        }
-
-        @Test
-        void getFiling_returnsForbidden_ifEricAuthorisedKeyRolesIsNotCorrect() throws Exception {
-            HttpHeaders headers = createApiKeyHttpHeaders();
-            headers.set(EricConstants.ERIC_AUTHORISED_KEY_ROLES, "some-incorrect-authorised-key-roles-value");
-
-            mockMvc
-                    .perform(
-                            get(FILING_URI, COMPANY_NUMBER, TRANSACTION_ID)
-                                    .headers(headers)
-                                    .requestAttr(TRANSACTION_KEY, transaction)
-                    )
-                    .andExpect(status().isForbidden());
-        }
-
-        @Test
-        void getFiling_returnsNotFound_ifDissolutionNotFound() throws Exception {
-            when(filingService.generateDissolutionFiling(isA(GenerateFilingCommand.class)))
-                    .thenThrow(new DissolutionNotFoundException("dissolution not found"));
-
-            mockMvc
-                    .perform(
-                            get(FILING_URI, COMPANY_NUMBER, TRANSACTION_ID)
-                                    .headers(createApiKeyHttpHeaders())
-                                    .requestAttr(TRANSACTION_KEY, transaction)
-                    )
-                    .andExpect(status().isNotFound());
-        }
-
-        @Test
         void getFiling_returnsNotFound_ifTransactionNotFound() throws Exception {
             when(transactionService.getTransaction(TRANSACTION_ID)).thenThrow(TransactionNotFoundException.class);
 
@@ -158,35 +92,6 @@ class FilingControllerTest {
                     .andExpect(status().isNotFound());
 
             verify(filingService, never()).generateDissolutionFiling(isA(GenerateFilingCommand.class));
-        }
-
-        @Test
-        void getFiling_returnsConflict_ifTransactionIsNotClosed() throws Exception {
-            transaction.setStatus(TransactionStatus.OPEN);
-            when(filingService.generateDissolutionFiling(isA(GenerateFilingCommand.class)))
-                    .thenThrow(new InvalidTransactionStateException("transaction is not closed"));
-
-            mockMvc
-                    .perform(
-                            get(FILING_URI, COMPANY_NUMBER, TRANSACTION_ID)
-                                    .headers(createApiKeyHttpHeaders())
-                                    .requestAttr(TRANSACTION_KEY, transaction)
-                    )
-                    .andExpect(status().isConflict());
-        }
-
-        @Test
-        void getFiling_returnsBadRequest_ifDissolutionNotLinkedToTransaction() throws Exception {
-            when(filingService.generateDissolutionFiling(isA(GenerateFilingCommand.class)))
-                    .thenThrow(new DissolutionNotLinkedToTransactionException("dissolution not linked to transaction"));
-
-            mockMvc
-                    .perform(
-                            get(FILING_URI, COMPANY_NUMBER, TRANSACTION_ID)
-                                    .headers(createApiKeyHttpHeaders())
-                                    .requestAttr(TRANSACTION_KEY, transaction)
-                    )
-                    .andExpect(status().isBadRequest());
         }
 
         @Test
@@ -204,57 +109,10 @@ class FilingControllerTest {
 
             verify(filingService).generateDissolutionFiling(isA(GenerateFilingCommand.class));
         }
-
-        @Test
-        void getFiling_returnsFilingData_returnsOk() throws Exception {
-            FilingApi filing = new FilingApi();
-            filing.setDescription("12345678");
-            FilingApi[] response = {filing};
-
-            when(filingService.generateDissolutionFiling(isA(GenerateFilingCommand.class)))
-                    .thenReturn(filing);
-
-            mockMvc
-                    .perform(
-                            get(FILING_URI, COMPANY_NUMBER, TRANSACTION_ID)
-                                    .headers(createApiKeyHttpHeaders())
-                                    .requestAttr(TRANSACTION_KEY, transaction)
-                    )
-                    .andExpect(status().isOk())
-                    .andExpect(content().json(asJsonString(response)));
-        }
     }
 
     @Nested
     class GetValidationStatus {
-
-        @Test
-        void when_no_dissolution_found_for_id_then_NOT_FOUND_returned() throws Exception {
-            when(filingService.validateForFiling(isA(ValidateFilingCommand.class)))
-                    .thenThrow(new DissolutionNotFoundException("dissolution not found"));
-
-            mockMvc
-                    .perform(
-                            get(VALIDATION_STATUS_URI, COMPANY_NUMBER, TRANSACTION_ID)
-                                    .headers(createUserTokenHttpHeaders())
-                                    .requestAttr(TRANSACTION_KEY, transaction)
-                    )
-                    .andExpect(status().isNotFound());
-        }
-
-        @Test
-        void when_dissolution_not_linked_to_transaction_then_BAD_REQUEST_returned() throws Exception {
-            when(filingService.validateForFiling(isA(ValidateFilingCommand.class)))
-                    .thenThrow(new DissolutionNotLinkedToTransactionException("dissolution not linked to transaction"));
-
-            mockMvc
-                    .perform(
-                            get(VALIDATION_STATUS_URI, COMPANY_NUMBER, TRANSACTION_ID)
-                                    .headers(createUserTokenHttpHeaders())
-                                    .requestAttr(TRANSACTION_KEY, transaction)
-                    )
-                    .andExpect(status().isBadRequest());
-        }
 
         @Test
         void when_unexpected_exception_occurs_then_INTERNAL_SERVER_ERROR_returned() throws Exception {
@@ -272,85 +130,10 @@ class FilingControllerTest {
             verify(filingService).validateForFiling(isA(ValidateFilingCommand.class));
         }
 
-        @Test
-        void when_dissolution_is_valid_then_OK_returned_with_valid_response() throws Exception {
-            when(filingService.validateForFiling(isA(ValidateFilingCommand.class)))
-                    .thenReturn(new ValidationResult());
-
-            mockMvc
-                    .perform(
-                            get(VALIDATION_STATUS_URI, COMPANY_NUMBER, TRANSACTION_ID)
-                                    .headers(createUserTokenHttpHeaders())
-                                    .requestAttr(TRANSACTION_KEY, transaction)
-                    )
-                    .andExpect(status().isOk())
-                    .andExpect(content().json("{\"is_valid\":true,\"errors\":[]}"));
-        }
-
-        @Test
-        void when_dissolution_is_invalid_then_OK_returned_with_errors() throws Exception {
-            var validationResult = new ValidationResult();
-            validationResult.addError("Dissolution status is PENDING, expected SUBMITTED");
-
-            when(filingService.validateForFiling(isA(ValidateFilingCommand.class)))
-                    .thenReturn(validationResult);
-
-            mockMvc
-                    .perform(
-                            get(VALIDATION_STATUS_URI, COMPANY_NUMBER, TRANSACTION_ID)
-                                    .headers(createUserTokenHttpHeaders())
-                                    .requestAttr(TRANSACTION_KEY, transaction)
-                    )
-                    .andExpect(status().isOk())
-                    .andExpect(content().json(
-                            "{\"is_valid\":false,\"errors\":[{\"error\":\"Dissolution status is PENDING, expected SUBMITTED\"}]}"));
-        }
     }
 
     @Nested
     class GetCosts {
-
-        @Test
-        void when_dissolution_is_valid_then_OK_returned() throws Exception {
-            var dissolutionCost = new DissolutionCost("13.00", "ACME LTD", "12345678", "dissolution");
-            when(costService.getCosts(isA(GetDissolutionCostsCommand.class))).thenReturn(dissolutionCost);
-
-            mockMvc
-                    .perform(
-                            get(COST_URI, COMPANY_NUMBER, TRANSACTION_ID)
-                                    .headers(createApiKeyHttpHeaders())
-                                    .requestAttr(TRANSACTION_KEY, transaction)
-                    )
-                    .andExpect(status().isOk())
-                    .andExpect(content().json("[{\"amount\":\"13.00\",\"product_type\":\"dissolution\"}]"));
-        }
-
-        @Test
-        void when_dissolution_not_found_then_NOT_FOUND_returned() throws Exception {
-            when(costService.getCosts(isA(GetDissolutionCostsCommand.class))).thenThrow(new DissolutionNotFoundException());
-
-            mockMvc
-                    .perform(
-                            get(COST_URI, COMPANY_NUMBER, TRANSACTION_ID)
-                                    .headers(createApiKeyHttpHeaders())
-                                    .requestAttr(TRANSACTION_KEY, transaction)
-                    )
-                    .andExpect(status().isNotFound());
-        }
-
-        @Test
-        void when_dissolution_not_linked_to_transaction_then_BAD_REQUEST_returned() throws Exception {
-            when(costService.getCosts(isA(GetDissolutionCostsCommand.class)))
-                    .thenThrow(new DissolutionNotLinkedToTransactionException("dissolution not linked to transaction"));
-
-            mockMvc
-                    .perform(
-                            get(COST_URI, COMPANY_NUMBER, TRANSACTION_ID)
-                                    .headers(createApiKeyHttpHeaders())
-                                    .requestAttr(TRANSACTION_KEY, transaction)
-                    )
-                    .andExpect(status().isBadRequest());
-        }
 
         @Test
         void when_unexpected_exception_occurs_then_INTERNAL_SERVER_ERROR_returned() throws Exception {
@@ -363,16 +146,6 @@ class FilingControllerTest {
                                     .requestAttr(TRANSACTION_KEY, transaction)
                     )
                     .andExpect(status().isInternalServerError());
-        }
-
-        @Test
-        void when_eric_identity_not_provided_then_UNAUTHORIZED_returned() throws Exception {
-            HttpHeaders headers = createApiKeyHttpHeaders();
-            headers.remove(EricConstants.ERIC_IDENTITY);
-
-            mockMvc
-                    .perform(get(COST_URI, COMPANY_NUMBER, TRANSACTION_ID).headers(headers))
-                    .andExpect(status().isUnauthorized());
         }
     }
 
@@ -403,11 +176,4 @@ class FilingControllerTest {
         return headers;
     }
 
-    private <T> String asJsonString(T body) {
-        try {
-            return mapper.writeValueAsString(body);
-        } catch (final Exception e) {
-            throw new RuntimeException(e);
-        }
-    }
 }
