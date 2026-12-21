@@ -71,6 +71,10 @@ public abstract class AbstractDissolutionIT extends AbstractIntegrationTest {
         return mongoTemplate.insert(builder.withStatus(status).build());
     }
 
+    protected Dissolution insertDissolution(DissolutionStatus status, String companyNumber, DissolutionTestDataBuilder builder) {
+        return mongoTemplate.insert(builder.withStatus(status).withCompanyNumber(companyNumber).build());
+    }
+
     protected Dissolution findOnlyDissolution() {
         final List<Dissolution> stored = mongoTemplate.findAll(Dissolution.class);
         assertThat(stored).hasSize(1);
@@ -98,8 +102,12 @@ public abstract class AbstractDissolutionIT extends AbstractIntegrationTest {
         return asUser(client.patch(), path, extraUriVars);
     }
 
-    protected static RestTestClient.RequestBodySpec asUser(RestTestClient.RequestBodyUriSpec request,
-                                                           String path, Object... extraUriVars) {
+    protected RestTestClient.RequestHeadersSpec<?> authorisedDelete(String path, Object... extraUriVars) {
+        return asUser(client.delete(), path, extraUriVars);
+    }
+
+    protected static <S extends RestTestClient.RequestHeadersSpec<S>>
+    S asUser(RestTestClient.RequestHeadersUriSpec<S> request, String path, Object... extraUriVars) {
         return request.uri(path, uriVars(extraUriVars))
                 .headers(h -> h.addAll(ericUserHeaders(ERIC_IDENTITY_VALUE, COMPANY_NUMBER)));
     }
