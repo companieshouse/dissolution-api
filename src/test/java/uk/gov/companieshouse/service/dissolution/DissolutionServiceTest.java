@@ -18,11 +18,11 @@ import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
 import uk.gov.companieshouse.config.FeatureConfig;
 import uk.gov.companieshouse.exception.ConflictException;
-import uk.gov.companieshouse.exception.FeatureNotEnabledException;
 import uk.gov.companieshouse.exception.DissolutionInvalidSignatoriesException;
 import uk.gov.companieshouse.exception.DissolutionNotFoundException;
 import uk.gov.companieshouse.exception.DissolutionNotLinkedToTransactionException;
 import uk.gov.companieshouse.exception.DissolutionSignatoryNotFoundException;
+import uk.gov.companieshouse.exception.FeatureNotEnabledException;
 import uk.gov.companieshouse.exception.InvalidTransactionStateException;
 import uk.gov.companieshouse.exception.NotDissolutionApplicantException;
 import uk.gov.companieshouse.exception.NotFoundException;
@@ -68,6 +68,7 @@ import uk.gov.companieshouse.service.TransactionService;
 import uk.gov.companieshouse.service.payment.PaymentService;
 import uk.gov.companieshouse.service.transaction.DissolutionTransactionConfig;
 
+import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -79,9 +80,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.DisplayNameGenerator.ReplaceUnderscores;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static uk.gov.companieshouse.api.model.transaction.TransactionStatus.CLOSED;
 import static uk.gov.companieshouse.api.model.transaction.TransactionStatus.OPEN;
@@ -100,7 +106,9 @@ import static uk.gov.companieshouse.fixtures.TransactionFixtures.generateTransac
 import static uk.gov.companieshouse.fixtures.TransactionTestDataBuilder.aTransaction;
 import static uk.gov.companieshouse.model.Constants.DISSOLUTION_BASE_URI_PATTERN;
 import static uk.gov.companieshouse.model.Constants.FILING_KIND_DS01;
-import static uk.gov.companieshouse.model.enums.DissolutionStatus.*;
+import static uk.gov.companieshouse.model.enums.DissolutionStatus.DRAFT;
+import static uk.gov.companieshouse.model.enums.DissolutionStatus.PENDING;
+import static uk.gov.companieshouse.model.enums.DissolutionStatus.SUBMITTED;
 
 @ExtendWith(MockitoExtension.class)
 class DissolutionServiceTest {
@@ -125,6 +133,9 @@ class DissolutionServiceTest {
     @Mock
     private TransactionService transactionService;
 
+    @Mock
+    private FeatureConfig featureConfig;
+
     private final DissolutionResponseMapper responseMapper = new DissolutionResponseMapper();
     private final DissolutionRequestMapper requestMapper = new DissolutionRequestMapper();
 
@@ -136,9 +147,6 @@ class DissolutionServiceTest {
 
     @Mock
     private DissolutionEmailService emailService;
-
-    @Mock
-    private FeatureConfig featureConfig;
 
     @Mock
     private AccountPaymentService accountPaymentService;
@@ -162,7 +170,7 @@ class DissolutionServiceTest {
     @BeforeEach
     void setUp() {
         final var filingKindMapper = new FilingKindMapper();
-        dissolutionService = new DissolutionService(creator, getter, patcher, repository, paymentService, transactionService, responseMapper, logger, companyOfficerService, requestMapper, emailService, filingKindMapper, featureConfig);
+        dissolutionService = new DissolutionService(creator, getter, patcher, repository, paymentService, transactionService, responseMapper, logger, companyOfficerService, requestMapper, emailService, filingKindMapper, accountPaymentService, featureConfig);
     }
 
     @Test
@@ -1348,9 +1356,9 @@ class DissolutionServiceTest {
         private static final String OTHER_COMPANY_NUMBER = "87654321";
 
         @BeforeEach
-        void setUp(){
+        void setUp() {
             transaction = TransactionTestDataBuilder.aTransaction().withStatus(TransactionStatus.OPEN).withCompanyNumber(COMPANY_NUMBER).withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_DS01, COMPANY_NUMBER)).build();
-            patchRequest =  PaymentFixtures.generatePayByAccountRequest();
+            patchRequest = PaymentFixtures.generatePayByAccountRequest();
             command = new PayByAccountCommand(transaction, COMPANY_NUMBER, patchRequest.getAccountNumber(), patchRequest.getPaidAt());
         }
 
@@ -1411,6 +1419,107 @@ class DissolutionServiceTest {
             assertThat(savedPaymentInfo.getMethod()).isEqualTo(PaymentMethod.ACCOUNT);
             assertThat(savedPaymentInfo.getAccountNumber()).isEqualTo(command.accountNumber());
             assertThat(savedPaymentInfo.getDateTime()).isEqualTo(command.paidAt().toLocalDateTime());
+        }
+    }
+
+    @Nested
+    @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+    class DeleteDissolutionAccount {
+
+        private Transaction transaction;
+        private DeleteDissolutionAccountCommand command;
+
+        @BeforeEach
+        void setUp() {
+            command = new DeleteDissolutionAccountCommand(TRANSACTION_ID, COMPANY_NUMBER);
+            when(featureConfig.isDeleteApplicationEnabled()).thenReturn(true);
+        }
+
+        @Test
+        void when_feature_flag_is_disabled_exception_is_thrown_in_deleteDissolutionAccount() {
+
+            when(featureConfig.isDeleteApplicationEnabled()).thenReturn(false);
+
+            assertThatThrownBy(() -> dissolutionService.deleteDissolutionAccount(command))
+                    .isInstanceOf(FeatureNotEnabledException.class);
+
+            verifyNoInteractions(repository);
+        }
+
+        @Test
+        void when_dissolution_is_not_found_by_transactionId_and_companyNumber_DissolutionNotFoundException_is_thrown() {
+
+            when(repository.findByTransactionIdAndCompanyNumber(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> dissolutionService.deleteDissolutionAccount(command))
+                    .isInstanceOf(DissolutionNotFoundException.class);
+        }
+
+        @Test
+        void when_dissolution_exists_by_companyNumber_but_not_found_by_transactionId_and_companyNumber_DissolutionNotLinkedWithTransactionException_is_thrown() {
+
+            when(repository.findByTransactionIdAndCompanyNumber(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(Optional.empty());
+
+            when(repository.existsDissolutionByCompanyNumber(COMPANY_NUMBER)).thenReturn(true);
+
+            assertThatThrownBy(() -> dissolutionService.deleteDissolutionAccount(command))
+                    .isInstanceOf(DissolutionNotLinkedToTransactionException.class);
+        }
+
+        @Test
+        void when_dissolution_is_already_deleted_then_returns_without_updating_it() {
+
+            var existingDissolution = DissolutionFixtures.generateDissolution();
+            existingDissolution.changeStatus(DissolutionStatus.DELETED, LocalDateTime.now());
+
+            when(repository.findByTransactionIdAndCompanyNumber(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(Optional.of(existingDissolution));
+
+            dissolutionService.deleteDissolutionAccount(command);
+
+            verify(repository, never()).save(any(Dissolution.class));
+            verifyNoInteractions(transactionService);
+        }
+
+        @ParameterizedTest()
+        @EnumSource(value = DissolutionStatus.class, names = {"DRAFT", "SUBMITTED", "CANCELLED"})
+        void when_dissolution_is_not_already_deleted_or_not_in_pending_status_ConflictException_is_thrown(DissolutionStatus status) {
+
+            var existingDissolution = DissolutionFixtures.generateDissolution();
+            existingDissolution.changeStatus(status, LocalDateTime.now());
+
+            when(repository.findByTransactionIdAndCompanyNumber(TRANSACTION_ID, COMPANY_NUMBER))
+                    .thenReturn(Optional.of(existingDissolution));
+
+            assertThatThrownBy(() -> dissolutionService.deleteDissolutionAccount(command))
+                    .isInstanceOf(ConflictException.class);
+        }
+
+        @Test
+        void when_dissolution_is_found_by_transactionId_and_companyNumber_but_transaction_is_closed_InvalidTransactionStateException_is_thrown() {
+
+            var existingDissolution = DissolutionFixtures.generateDissolution();
+            existingDissolution.changeStatus(DissolutionStatus.PENDING, LocalDateTime.now());
+            transaction = TransactionTestDataBuilder.aTransaction().withStatus(TransactionStatus.CLOSED).withCompanyNumber(COMPANY_NUMBER).withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_DS01, COMPANY_NUMBER)).build();
+
+            when(repository.findByTransactionIdAndCompanyNumber(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(Optional.of(existingDissolution));
+            when(transactionService.getTransaction(TRANSACTION_ID)).thenReturn(transaction);
+
+            assertThatThrownBy(() -> dissolutionService.deleteDissolutionAccount(command))
+                    .isInstanceOf(InvalidTransactionStateException.class);
+        }
+
+        @Test
+        void when_dissolution_is_found_by_transactionId_and_companyNumber_but_transaction_is_linked_with_different_companyNumber_InvalidTransactionStateException_is_thrown() {
+
+            var existingDissolution = DissolutionFixtures.generateDissolution();
+            existingDissolution.changeStatus(DissolutionStatus.PENDING, LocalDateTime.now());
+            transaction = TransactionTestDataBuilder.aTransaction().withStatus(TransactionStatus.CLOSED).withCompanyNumber(COMPANY_NUMBER).withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_DS01, COMPANY_NUMBER)).build();
+
+            when(repository.findByTransactionIdAndCompanyNumber(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(Optional.of(existingDissolution));
+            when(transactionService.getTransaction(TRANSACTION_ID)).thenReturn(transaction);
+
+            assertThatThrownBy(() -> dissolutionService.deleteDissolutionAccount(command))
+                    .isInstanceOf(InvalidTransactionStateException.class);
         }
     }
 }

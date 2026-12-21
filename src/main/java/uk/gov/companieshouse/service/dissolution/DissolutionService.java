@@ -73,8 +73,7 @@ public class DissolutionService {
     private final AccountPaymentService accountPaymentService;
 
     @Autowired
-    public DissolutionService(DissolutionCreator creator, DissolutionGetter getter, DissolutionPatcher patcher, DissolutionRepository repository, PaymentService paymentService, TransactionService transactionService, DissolutionResponseMapper responseMapper, Logger logger, CompanyOfficerService companyOfficerService, DissolutionRequestMapper dissolutionRequestMapper, DissolutionEmailService emailService, FilingKindMapper filingKindMapper, FeatureConfig featureConfig) {
-    public DissolutionService(DissolutionCreator creator, DissolutionGetter getter, DissolutionPatcher patcher, DissolutionRepository repository, PaymentService paymentService, TransactionService transactionService, DissolutionResponseMapper responseMapper, Logger logger, CompanyOfficerService companyOfficerService, DissolutionRequestMapper dissolutionRequestMapper, DissolutionEmailService emailService, FilingKindMapper filingKindMapper, AccountPaymentService accountPaymentService) {
+    public DissolutionService(DissolutionCreator creator, DissolutionGetter getter, DissolutionPatcher patcher, DissolutionRepository repository, PaymentService paymentService, TransactionService transactionService, DissolutionResponseMapper responseMapper, Logger logger, CompanyOfficerService companyOfficerService, DissolutionRequestMapper dissolutionRequestMapper, DissolutionEmailService emailService, FilingKindMapper filingKindMapper, AccountPaymentService accountPaymentService, FeatureConfig featureConfig) {
         this.creator = creator;
         this.getter = getter;
         this.patcher = patcher;
@@ -87,6 +86,7 @@ public class DissolutionService {
         this.dissolutionRequestMapper = dissolutionRequestMapper;
         this.emailService = emailService;
         this.filingKindMapper = filingKindMapper;
+        this.accountPaymentService = accountPaymentService;
         this.featureConfig = featureConfig;
     }
 
