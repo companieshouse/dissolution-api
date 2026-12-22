@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.exception.BadRequestException;
+import uk.gov.companieshouse.interceptor.SkipTransactionLookup;
 import uk.gov.companieshouse.logging.Logger;
 import uk.gov.companieshouse.mapper.DissolutionInitiationMapper;
 import uk.gov.companieshouse.model.domain.CreateDraftDissolutionCommand;
@@ -227,6 +228,7 @@ public class TransactionsDissolutionController {
             @ApiResponse(responseCode = "404", description = "Dissolution Application not found")
     })
     @DeleteMapping
+    @SkipTransactionLookup
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteDissolutionApplication(
             @PathVariable(COMPANY_NUMBER_KEY) final String companyNumber,

@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Component;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.HandlerMapping;
 import uk.gov.companieshouse.exception.BadRequestException;
@@ -23,8 +24,6 @@ import static uk.gov.companieshouse.model.Constants.TRANSACTION_KEY;
 @Component("dissolutionTransactionInterceptor")
 public class TransactionInterceptor implements HandlerInterceptor {
 
-    private static final String DISSOLUTION_PATH_PATTERN =
-            "/company/{company-number}/transactions/{transaction_id}/dissolution";
     private final TransactionService transactionService;
     private final Logger logger;
 
@@ -44,9 +43,8 @@ public class TransactionInterceptor implements HandlerInterceptor {
         }
 
         try {
-            Object matchedPattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
-            if ("DELETE".equalsIgnoreCase(request.getMethod())
-                    && DISSOLUTION_PATH_PATTERN.equals(matchedPattern)) {
+            if (handler instanceof HandlerMethod handlerMethod
+                    && handlerMethod.hasMethodAnnotation(SkipTransactionLookup.class)) {
                 return true;
             }
             final var transaction = transactionService.getTransaction(transactionId);

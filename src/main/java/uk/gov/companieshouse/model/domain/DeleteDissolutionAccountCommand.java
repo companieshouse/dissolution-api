@@ -1,7 +1,5 @@
 package uk.gov.companieshouse.model.domain;
 
-import uk.gov.companieshouse.api.model.transaction.Transaction;
-
 import static java.util.Objects.requireNonNull;
 
 /**

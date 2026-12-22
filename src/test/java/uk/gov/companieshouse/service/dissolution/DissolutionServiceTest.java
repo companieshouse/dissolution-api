@@ -1507,19 +1507,5 @@ class DissolutionServiceTest {
             assertThatThrownBy(() -> dissolutionService.deleteDissolutionAccount(command))
                     .isInstanceOf(InvalidTransactionStateException.class);
         }
-
-        @Test
-        void when_dissolution_is_found_by_transactionId_and_companyNumber_but_transaction_is_linked_with_different_companyNumber_InvalidTransactionStateException_is_thrown() {
-
-            var existingDissolution = DissolutionFixtures.generateDissolution();
-            existingDissolution.changeStatus(DissolutionStatus.PENDING, LocalDateTime.now());
-            transaction = TransactionTestDataBuilder.aTransaction().withStatus(TransactionStatus.CLOSED).withCompanyNumber(COMPANY_NUMBER).withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_DS01, COMPANY_NUMBER)).build();
-
-            when(repository.findByTransactionIdAndCompanyNumber(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(Optional.of(existingDissolution));
-            when(transactionService.getTransaction(TRANSACTION_ID)).thenReturn(transaction);
-
-            assertThatThrownBy(() -> dissolutionService.deleteDissolutionAccount(command))
-                    .isInstanceOf(InvalidTransactionStateException.class);
-        }
     }
 }

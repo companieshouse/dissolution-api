@@ -7,6 +7,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerMapping;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.exception.BadRequestException;
@@ -96,5 +98,43 @@ class TransactionInterceptorTest {
 
         assertThrows(BadRequestException.class, () -> transactionInterceptor.preHandle(mockHttpServletRequest, mockHttpServletResponse, mockHandler));
         verify(transactionService, never()).getTransaction(TX_ID);
+    }
+
+    @Test
+    void interceptor_skipsTransactionLookup_onlyForMarkedDeleteHandler() throws NoSuchMethodException {
+        MockHttpServletResponse mockHttpServletResponse = new MockHttpServletResponse();
+        var pathParams = Map.of(TRANSACTION_ID_KEY, TX_ID);
+        when(mockHttpServletRequest.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE)).thenReturn(pathParams);
+
+        var markedDeleteHandler = new HandlerMethod(
+                new TestController(), TestController.class.getMethod("markedDelete"));
+
+        assertTrue(transactionInterceptor.preHandle(mockHttpServletRequest, mockHttpServletResponse, markedDeleteHandler));
+        verifyNoInteractions(transactionService);
+    }
+
+    @Test
+    void interceptor_stillLooksUpTransaction_forUnmarkedDeleteHandler() throws NoSuchMethodException {
+        MockHttpServletResponse mockHttpServletResponse = new MockHttpServletResponse();
+        var pathParams = Map.of(TRANSACTION_ID_KEY, TX_ID);
+        var transaction = new Transaction();
+        when(mockHttpServletRequest.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE)).thenReturn(pathParams);
+        when(transactionService.getTransaction(TX_ID)).thenReturn(transaction);
+
+        var unmarkedDeleteHandler = new HandlerMethod(
+                new TestController(), TestController.class.getMethod("unmarkedDelete"));
+
+        assertTrue(transactionInterceptor.preHandle(mockHttpServletRequest, mockHttpServletResponse, unmarkedDeleteHandler));
+        verify(transactionService).getTransaction(TX_ID);
+    }
+
+    private static class TestController {
+        @SkipTransactionLookup
+        public void markedDelete() {
+        }
+
+        @DeleteMapping
+        public void unmarkedDelete() {
+        }
     }
 }
