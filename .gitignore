@@ -9,3 +9,4 @@ target/
 .factorypath
 .vscode/
 pacts/
+node_modules/
