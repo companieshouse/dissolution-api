@@ -1,6 +1,7 @@
 package uk.gov.companieshouse.service.dissolution;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
@@ -13,6 +14,7 @@ import uk.gov.companieshouse.exception.DissolutionSignatoryNotFoundException;
 import uk.gov.companieshouse.exception.FeatureNotEnabledException;
 import uk.gov.companieshouse.exception.NotDissolutionApplicantException;
 import uk.gov.companieshouse.exception.NotFoundException;
+import uk.gov.companieshouse.exception.TransactionNotFoundException;
 import uk.gov.companieshouse.logging.Logger;
 import uk.gov.companieshouse.mapper.DissolutionRequestMapper;
 import uk.gov.companieshouse.mapper.DissolutionResponseMapper;
@@ -359,7 +361,12 @@ public class DissolutionService {
             throw new ConflictException("Dissolution for company " + command.companyNumber() + " is not in PENDING status");
         }
 
-        final var transaction = transactionService.getTransaction(command.transactionId());
+        final Transaction transaction;
+        try {
+            transaction = transactionService.getTransaction(command.transactionId());
+        } catch (TransactionNotFoundException e) {
+            throw new NotFoundException(e.getMessage());
+        }
 
         TransactionValidator.of(transaction)
                 .hasStatus(TransactionStatus.OPEN)
@@ -367,10 +374,13 @@ public class DissolutionService {
                 .isLinkedToDissolution(dissolution)
                 .validate();
 
-        final var deletedAt = generateCurrentDateTime();
-        dissolution.changeStatus(DissolutionStatus.DELETED, deletedAt);
-        dissolution.scrubPersonalData();
-
-        repository.save(dissolution);
+        try {
+            final var deletedAt = generateCurrentDateTime();
+            dissolution.changeStatus(DissolutionStatus.DELETED, deletedAt);
+            dissolution.scrubPersonalData();
+            repository.save(dissolution);
+        } catch (OptimisticLockingFailureException e) {
+            throw new ConflictException("Dissolution was modified concurrently, please retry");
+        }
     }
 }

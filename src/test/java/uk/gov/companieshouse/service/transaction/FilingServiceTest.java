@@ -23,6 +23,7 @@ import uk.gov.companieshouse.model.domain.GenerateFilingCommand;
 import uk.gov.companieshouse.model.domain.ValidateFilingCommand;
 import uk.gov.companieshouse.model.domain.ValidationResult;
 import uk.gov.companieshouse.model.enums.ApplicationType;
+import uk.gov.companieshouse.model.enums.DissolutionStatus;
 import uk.gov.companieshouse.model.enums.PaymentMethod;
 import uk.gov.companieshouse.service.dissolution.DissolutionService;
 import uk.gov.companieshouse.service.dissolution.validator.FilingValidator;
@@ -157,6 +158,20 @@ class FilingServiceTest {
     }
 
     @Test
+    void when_dissolution_is_deleted_then_dissolution_not_found_exception_thrown() {
+        dissolution.changeStatus(DissolutionStatus.DELETED, LocalDateTime.now());
+
+        when(dissolutionService.getDissolutionByTransactionAndCompany(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(dissolution);
+
+        final var command = new GenerateFilingCommand(transaction, COMPANY_NUMBER, TRANSACTION_ID);
+
+        assertThatThrownBy(() -> filingService.generateDissolutionFiling(command))
+                .isInstanceOf(DissolutionNotFoundException.class);
+
+        verifyNoInteractions(filingPaymentDataResolver, filingDataMapper);
+    }
+
+    @Test
     void generateDissolutionFiling_throwsDissolutionNotLinkedToTransactionException_whenDissolutionNotLinkedToTransaction() {
         transaction = aTransaction()
                 .withId(TRANSACTION_ID)
@@ -179,6 +194,8 @@ class FilingServiceTest {
                 .withResources(TransactionFixtures.generateTransactionResource(FILING_KIND_LLDS01, COMPANY_NUMBER))
                 .withPaymentLink(PAYMENT_URI)
                 .build();
+
+        when(dissolutionService.getDissolutionByTransactionAndCompany(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(dissolution);
 
         final var command = new GenerateFilingCommand(transaction, COMPANY_NUMBER, TRANSACTION_ID);
 

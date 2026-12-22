@@ -2,6 +2,7 @@ package uk.gov.companieshouse.model.db.dissolution;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 import uk.gov.companieshouse.model.db.payment.PaymentInformation;
@@ -38,7 +39,7 @@ public class Dissolution {
 
     private DissolutionVerdict verdict;
 
-    boolean active;
+    Boolean active;
 
     private DissolutionStatus status;
 
@@ -50,6 +51,9 @@ public class Dissolution {
 
     @Field("transaction_id")
     private String transactionId;
+
+    @Version
+    private Long version;
 
     public boolean getActive() {
         return active;
@@ -233,5 +237,6 @@ public class Dissolution {
         this.submission = null;
         this.verdict = null;
         this.company.setName(null);
+        this.active = null;
     }
 }

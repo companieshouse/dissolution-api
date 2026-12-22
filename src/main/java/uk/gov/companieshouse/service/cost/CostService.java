@@ -2,8 +2,10 @@ package uk.gov.companieshouse.service.cost;
 
 import org.springframework.stereotype.Service;
 import uk.gov.companieshouse.config.FeeConfig;
+import uk.gov.companieshouse.exception.DissolutionNotFoundException;
 import uk.gov.companieshouse.model.domain.DissolutionCost;
 import uk.gov.companieshouse.model.domain.GetDissolutionCostsCommand;
+import uk.gov.companieshouse.model.enums.DissolutionStatus;
 import uk.gov.companieshouse.service.dissolution.DissolutionService;
 import uk.gov.companieshouse.service.dissolution.validator.TransactionValidator;
 
@@ -20,6 +22,10 @@ public class CostService {
 
     public DissolutionCost getCosts(GetDissolutionCostsCommand command) {
         var dissolution = dissolutionService.getDissolutionByTransactionAndCompany(command.transactionId(), command.companyNumber());
+
+        if(DissolutionStatus.DELETED.equals(dissolution.getStatus())){
+            throw new DissolutionNotFoundException(String.format("Dissolution is not found for company number %s", command.companyNumber()));
+        }
 
         TransactionValidator.of(command.transaction())
                 .forCompany(command.companyNumber())

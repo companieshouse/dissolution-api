@@ -13,6 +13,7 @@ import uk.gov.companieshouse.exception.DissolutionNotLinkedToTransactionExceptio
 import uk.gov.companieshouse.model.domain.DissolutionCost;
 import uk.gov.companieshouse.model.domain.GetDissolutionCostsCommand;
 import uk.gov.companieshouse.model.enums.ApplicationType;
+import uk.gov.companieshouse.model.enums.DissolutionStatus;
 import uk.gov.companieshouse.service.dissolution.DissolutionService;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -79,6 +80,24 @@ class CostServiceTest {
     void when_dissolution_not_found_then_exception_thrown() {
         when(dissolutionService.getDissolutionByTransactionAndCompany(TRANSACTION_ID, COMPANY_NUMBER))
                 .thenThrow(new DissolutionNotFoundException());
+
+        final var command = new GetDissolutionCostsCommand(transaction, COMPANY_NUMBER, TRANSACTION_ID);
+
+        assertThatThrownBy(() -> costService.getCosts(command))
+                .isInstanceOf(DissolutionNotFoundException.class);
+    }
+
+    @Test
+    void when_dissolution_is_deleted_then_exception_thrown() {
+        final var dissolution = aDissolution()
+                .withId(DISSOLUTION_ID)
+                .withCompanyNumber(COMPANY_NUMBER)
+                .withCompanyName(COMPANY_NAME)
+                .withTransactionId(TRANSACTION_ID)
+                .withStatus(DissolutionStatus.DELETED)
+                .build();
+
+        when(dissolutionService.getDissolutionByTransactionAndCompany(TRANSACTION_ID, COMPANY_NUMBER)).thenReturn(dissolution);
 
         final var command = new GetDissolutionCostsCommand(transaction, COMPANY_NUMBER, TRANSACTION_ID);
 
