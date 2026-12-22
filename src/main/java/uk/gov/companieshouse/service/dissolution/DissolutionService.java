@@ -1,15 +1,20 @@
 package uk.gov.companieshouse.service.dissolution;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
+import uk.gov.companieshouse.config.FeatureConfig;
 import uk.gov.companieshouse.exception.ConflictException;
 import uk.gov.companieshouse.exception.DissolutionInvalidSignatoriesException;
 import uk.gov.companieshouse.exception.DissolutionNotFoundException;
+import uk.gov.companieshouse.exception.DissolutionNotLinkedToTransactionException;
 import uk.gov.companieshouse.exception.DissolutionSignatoryNotFoundException;
+import uk.gov.companieshouse.exception.FeatureNotEnabledException;
 import uk.gov.companieshouse.exception.NotDissolutionApplicantException;
 import uk.gov.companieshouse.exception.NotFoundException;
+import uk.gov.companieshouse.exception.TransactionNotFoundException;
 import uk.gov.companieshouse.logging.Logger;
 import uk.gov.companieshouse.mapper.DissolutionRequestMapper;
 import uk.gov.companieshouse.mapper.DissolutionResponseMapper;
@@ -18,6 +23,7 @@ import uk.gov.companieshouse.model.db.dissolution.Dissolution;
 import uk.gov.companieshouse.model.db.dissolution.DissolutionDirector;
 import uk.gov.companieshouse.model.db.payment.PaymentInformation;
 import uk.gov.companieshouse.model.domain.CreateDraftDissolutionCommand;
+import uk.gov.companieshouse.model.domain.DeleteDissolutionAccountCommand;
 import uk.gov.companieshouse.model.domain.DissolutionDirectorApprovalCommand;
 import uk.gov.companieshouse.model.domain.DissolutionInitiationCommand;
 import uk.gov.companieshouse.model.domain.PayByAccountCommand;
@@ -64,10 +70,11 @@ public class DissolutionService {
     private final DissolutionRequestMapper dissolutionRequestMapper;
     private final DissolutionEmailService emailService;
     private final FilingKindMapper filingKindMapper;
+    private final FeatureConfig featureConfig;
     private final AccountPaymentService accountPaymentService;
 
     @Autowired
-    public DissolutionService(DissolutionCreator creator, DissolutionGetter getter, DissolutionPatcher patcher, DissolutionRepository repository, PaymentService paymentService, TransactionService transactionService, DissolutionResponseMapper responseMapper, Logger logger, CompanyOfficerService companyOfficerService, DissolutionRequestMapper dissolutionRequestMapper, DissolutionEmailService emailService, FilingKindMapper filingKindMapper, AccountPaymentService accountPaymentService) {
+    public DissolutionService(DissolutionCreator creator, DissolutionGetter getter, DissolutionPatcher patcher, DissolutionRepository repository, PaymentService paymentService, TransactionService transactionService, DissolutionResponseMapper responseMapper, Logger logger, CompanyOfficerService companyOfficerService, DissolutionRequestMapper dissolutionRequestMapper, DissolutionEmailService emailService, FilingKindMapper filingKindMapper, AccountPaymentService accountPaymentService, FeatureConfig featureConfig) {
         this.creator = creator;
         this.getter = getter;
         this.patcher = patcher;
@@ -81,6 +88,7 @@ public class DissolutionService {
         this.emailService = emailService;
         this.filingKindMapper = filingKindMapper;
         this.accountPaymentService = accountPaymentService;
+        this.featureConfig = featureConfig;
     }
 
     public DissolutionCreateResponse create(DissolutionCreateRequest body, CompanyProfile companyProfile, Map<String, CompanyOfficer> directors, String userId, String ip, String email) {
@@ -139,6 +147,22 @@ public class DissolutionService {
     private Dissolution getDraftDissolution(String userId, String companyNumber) {
         return repository.findDraftDissolutionForUserAndCompany(userId, companyNumber)
                 .orElseThrow(() -> new DissolutionNotFoundException(String.format("Draft dissolution not found for user %s and company number %s.", userId, companyNumber)));
+    }
+
+    private Dissolution getDissolutionForDeletion(String transactionId, String companyNumber) {
+        final var dissolution = repository.findByTransactionIdAndCompanyNumber(transactionId, companyNumber);
+
+        if (dissolution.isPresent()) {
+            return dissolution.get();
+        }
+
+        if (repository.existsDissolutionByCompanyNumber(companyNumber)) {
+            throw new DissolutionNotLinkedToTransactionException(
+                    String.format("Transaction %s is not linked to the dissolution for company number %s",
+                            transactionId, companyNumber));
+        }
+
+        throw new DissolutionNotFoundException(String.format("Dissolution is not found for company number %s", companyNumber));
     }
 
     public Optional<Dissolution> findActiveDissolution(String companyNumber) {
@@ -320,5 +344,43 @@ public class DissolutionService {
         paymentInformation.setAccountNumber(command.accountNumber());
 
         accountPaymentService.createPayment(dissolution, paymentInformation, command.transaction());
+    }
+
+    public void deleteDissolutionAccount(DeleteDissolutionAccountCommand command) {
+        if (!featureConfig.isDeleteApplicationEnabled()) {
+            throw new FeatureNotEnabledException("Dissolution application deletion is not enabled");
+        }
+
+        final var dissolution = getDissolutionForDeletion(command.transactionId(), command.companyNumber());
+
+        if(dissolution.getStatus().equals(DissolutionStatus.DELETED)) {
+            return;
+        }
+
+        if(!dissolution.getStatus().equals(DissolutionStatus.PENDING)) {
+            throw new ConflictException("Dissolution for company " + command.companyNumber() + " is not in PENDING status");
+        }
+
+        final Transaction transaction;
+        try {
+            transaction = transactionService.getTransaction(command.transactionId());
+        } catch (TransactionNotFoundException e) {
+            throw new NotFoundException(e.getMessage());
+        }
+
+        TransactionValidator.of(transaction)
+                .hasStatus(TransactionStatus.OPEN)
+                .forCompany(command.companyNumber())
+                .isLinkedToDissolution(dissolution)
+                .validate();
+
+        try {
+            final var deletedAt = generateCurrentDateTime();
+            dissolution.changeStatus(DissolutionStatus.DELETED, deletedAt);
+            dissolution.scrubPersonalData();
+            repository.save(dissolution);
+        } catch (OptimisticLockingFailureException e) {
+            throw new ConflictException("Dissolution was modified concurrently, please retry");
+        }
     }
 }

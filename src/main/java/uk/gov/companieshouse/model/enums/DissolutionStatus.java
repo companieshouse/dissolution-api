@@ -6,7 +6,8 @@ public enum DissolutionStatus {
     DRAFT("draft"),
     PENDING("pending"),
     SUBMITTED("submitted"),
-    CANCELLED("cancelled");
+    CANCELLED("cancelled"),
+    DELETED("deleted");
 
     private final String value;
 

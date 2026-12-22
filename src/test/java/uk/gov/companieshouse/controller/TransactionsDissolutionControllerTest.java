@@ -37,6 +37,7 @@ import uk.gov.companieshouse.fixtures.PaymentFixtures;
 import uk.gov.companieshouse.fixtures.TransactionTestDataBuilder;
 import uk.gov.companieshouse.mapper.DissolutionInitiationMapper;
 import uk.gov.companieshouse.model.domain.CreateDraftDissolutionCommand;
+import uk.gov.companieshouse.model.domain.DeleteDissolutionAccountCommand;
 import uk.gov.companieshouse.model.domain.DissolutionDirectorApprovalCommand;
 import uk.gov.companieshouse.model.domain.PayByAccountCommand;
 import uk.gov.companieshouse.model.domain.ResendSignatoryNotificationCommand;
@@ -60,8 +61,9 @@ import java.util.stream.Stream;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static uk.gov.companieshouse.fixtures.CompanyProfileFixtures.generateCompanyProfile;
 import static uk.gov.companieshouse.fixtures.DirectorRequestTestDataBuilder.aDirectorRequest;
@@ -1014,6 +1016,112 @@ class TransactionsDissolutionControllerTest {
             return mapper.writeValueAsString(body);
         } catch (final Exception e) {
             throw new RuntimeException(e);
+        }
+    }
+
+    @Nested
+    @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+    class deleteDissolutionApplication {
+        private DeleteDissolutionAccountCommand command;
+
+        @BeforeEach
+        void setUp() {
+            command = new DeleteDissolutionAccountCommand(TRANSACTION_ID, COMPANY_NUMBER);
+        }
+
+        @Test
+        void when_no_token_permissions_are_provided_then_return_unauthorised() throws Exception {
+            final HttpHeaders headers = new HttpHeaders();
+            headers.add(EricConstants.ERIC_IDENTITY, USER_ID);
+            headers.add(AUTHORISED_USER_HEADER, EMAIL);
+
+            mockMvc
+                    .perform(
+                            delete(DISSOLUTION_URI, COMPANY_NUMBER, TRANSACTION_ID)
+                                    .contentType(MediaType.APPLICATION_JSON_VALUE)
+                                    .headers(headers)
+                    )
+                    .andExpect(status().isUnauthorized());
+        }
+
+
+        @Test
+        void when_a_transactionId_and_company_number_has_an_associated_dissolution_then_a_dissolution_account_is_deleted() throws Exception {
+            mockMvc
+                    .perform(delete(DISSOLUTION_URI, COMPANY_NUMBER, TRANSACTION_ID)
+                            .headers(createHttpHeaders())
+                    )
+                    .andExpect(status().isNoContent());
+
+            verify(dissolutionService, times(1)).deleteDissolutionAccount(command);
+        }
+
+        @Test
+        void when_a_transactionId_and_company_number_does_not_have_an_associated_dissolution_then_throw_DissolutionNotFoundException() throws Exception {
+            doThrow(new DissolutionNotFoundException("Dissolution is not found for company number " + COMPANY_NUMBER))
+                    .when(dissolutionService).deleteDissolutionAccount(command);
+
+            mockMvc
+                    .perform(delete(DISSOLUTION_URI, COMPANY_NUMBER, TRANSACTION_ID)
+                            .headers(createHttpHeaders())
+                    )
+                    .andExpect(status().isNotFound());
+
+            verify(dissolutionService, times(1)).deleteDissolutionAccount(command);
+        }
+
+        @Test
+        void when_a_transactionId_does_not_have_an_associated_dissolution_then_throw_DissolutionNotLinkedToTransactionException() throws Exception {
+            doThrow(new DissolutionNotLinkedToTransactionException(
+                    String.format("Transaction %s is not linked to the dissolution for company number %s",
+                            TRANSACTION_ID, COMPANY_NUMBER)))
+                    .when(dissolutionService).deleteDissolutionAccount(command);
+
+            mockMvc
+                    .perform(delete(DISSOLUTION_URI, COMPANY_NUMBER, TRANSACTION_ID)
+                            .contentType(MediaType.APPLICATION_JSON_VALUE)
+                            .headers(createHttpHeaders())
+                    )
+                    .andExpect(status().isBadRequest());
+
+            verify(dissolutionService, times(1)).deleteDissolutionAccount(command);
+        }
+
+        @Test
+        void when_the_transaction_is_already_closed_then_delete_dissolution_account_returns_conflict() throws Exception {
+            doThrow(new InvalidTransactionStateException("Transaction status CLOSED does not match expected status OPEN, CLOSED_PENDING_PAYMENT"))
+                    .when(dissolutionService).deleteDissolutionAccount(any());
+
+            mockMvc
+                    .perform(delete(DISSOLUTION_URI, COMPANY_NUMBER, TRANSACTION_ID)
+                            .headers(createHttpHeaders()))
+                    .andExpect(status().isConflict());
+
+            verify(dissolutionService, times(1)).deleteDissolutionAccount(command);
+        }
+
+        @Test
+        void when_dissolution_status_is_not_pending_then_delete_dissolution_account_throws_ConflictException() throws Exception {
+            doThrow(new ConflictException("Dissolution for company " + command.companyNumber() + " is not in PENDING status"))
+                    .when(dissolutionService).deleteDissolutionAccount(any());
+            mockMvc
+                    .perform(delete(DISSOLUTION_URI, COMPANY_NUMBER, TRANSACTION_ID)
+                            .headers(createHttpHeaders()))
+                    .andExpect(status().isConflict());
+
+                    verify(dissolutionService, times(1)).deleteDissolutionAccount(command);
+        }
+
+        @Test
+        void when_an_unexpected_exception_is_thrown_then_delete_dissolution_account_returns_internal_server_error() throws Exception {
+            doThrow(new ServiceException("Unknown server error"))
+                    .when(dissolutionService).deleteDissolutionAccount(any());
+            mockMvc
+                    .perform(delete(DISSOLUTION_URI, COMPANY_NUMBER, TRANSACTION_ID)
+                            .headers(createHttpHeaders()))
+                    .andExpect(status().isInternalServerError());
+
+            verify(dissolutionService, times(1)).deleteDissolutionAccount(command);
         }
     }
 }

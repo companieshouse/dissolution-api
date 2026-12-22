@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Component;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.HandlerMapping;
 import uk.gov.companieshouse.exception.BadRequestException;
@@ -31,6 +32,7 @@ public class TransactionInterceptor implements HandlerInterceptor {
         this.logger = logger;
     }
 
+    @SuppressWarnings("java:S3516")
     @Override
     public boolean preHandle(@NonNull HttpServletRequest request,
                              @NonNull HttpServletResponse response,
@@ -42,6 +44,10 @@ public class TransactionInterceptor implements HandlerInterceptor {
         }
 
         try {
+            if (handler instanceof HandlerMethod handlerMethod
+                    && handlerMethod.hasMethodAnnotation(SkipTransactionLookup.class)) {
+                return true;
+            }
             final var transaction = transactionService.getTransaction(transactionId);
             logger.info("Retrieved transaction details for: " + transactionId);
             request.setAttribute(TRANSACTION_KEY, transaction);

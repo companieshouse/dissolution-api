@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,9 +20,11 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.exception.BadRequestException;
+import uk.gov.companieshouse.interceptor.SkipTransactionLookup;
 import uk.gov.companieshouse.logging.Logger;
 import uk.gov.companieshouse.mapper.DissolutionInitiationMapper;
 import uk.gov.companieshouse.model.domain.CreateDraftDissolutionCommand;
+import uk.gov.companieshouse.model.domain.DeleteDissolutionAccountCommand;
 import uk.gov.companieshouse.model.domain.DissolutionDirectorApprovalCommand;
 import uk.gov.companieshouse.model.domain.PayByAccountCommand;
 import uk.gov.companieshouse.model.domain.ResendSignatoryNotificationCommand;
@@ -212,8 +215,27 @@ public class TransactionsDissolutionController {
             @RequestAttribute(TRANSACTION_KEY) Transaction transaction,
             @Valid @RequestBody final PayByAccountRequest body
     ) {
-        var command = new PayByAccountCommand(transaction, companyNumber, body.getAccountNumber(), body.getPaidAt());
+        final var command = new PayByAccountCommand(transaction, companyNumber, body.getAccountNumber(), body.getPaidAt());
 
         dissolutionService.handlePayByAccount(command);
+    }
+
+    @Operation(summary = "Delete  Dissolution Application",
+                description = "Permanently removes all personal data from the dissolution application, retaining only company number, status and deletion date-time for audit purposes")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "204", description = "Dissolution application deleted"),
+            @ApiResponse(responseCode = "400", description = "Wrong status of Dissolution Application"),
+            @ApiResponse(responseCode = "404", description = "Dissolution Application not found")
+    })
+    @DeleteMapping
+    @SkipTransactionLookup
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteDissolutionApplication(
+            @PathVariable(COMPANY_NUMBER_KEY) final String companyNumber,
+            @PathVariable(TRANSACTION_ID_KEY) final String transactionId
+    ) {
+        final var command = new DeleteDissolutionAccountCommand(transactionId, companyNumber);
+
+        dissolutionService.deleteDissolutionAccount(command);
     }
 }

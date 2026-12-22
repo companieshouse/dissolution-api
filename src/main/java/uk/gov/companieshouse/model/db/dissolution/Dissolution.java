@@ -2,6 +2,7 @@ package uk.gov.companieshouse.model.db.dissolution;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 import uk.gov.companieshouse.model.db.payment.PaymentInformation;
@@ -38,7 +39,7 @@ public class Dissolution {
 
     private DissolutionVerdict verdict;
 
-    boolean active;
+    Boolean active;
 
     private DissolutionStatus status;
 
@@ -50,6 +51,9 @@ public class Dissolution {
 
     @Field("transaction_id")
     private String transactionId;
+
+    @Version
+    private Long version;
 
     public boolean getActive() {
         return active;
@@ -216,5 +220,23 @@ public class Dissolution {
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("Dissolution has not been initiated: no PENDING status found in status history"))
                 : this.getCreatedBy().getDateTime();
+    }
+
+    /**
+     * Permanently removes all personal and application data from this dissolution, leaving
+     * only the fields required for audit/traceability purposes (company number, status and
+     * status history). Should be called after {@link #changeStatus} has recorded the deletion
+     * so that the deletion event is captured in the status history before the underlying data
+     * is discarded.
+     */
+    public void scrubPersonalData() {
+        this.data = null;
+        this.createdBy = null;
+        this.payment = null;
+        this.certificate = null;
+        this.submission = null;
+        this.verdict = null;
+        this.company.setName(null);
+        this.active = null;
     }
 }
