@@ -131,10 +131,12 @@ class TransactionInterceptorTest {
     private static class TestController {
         @SkipTransactionLookup
         public void markedDelete() {
+            // Test fixture method used only for its annotation metadata.
         }
 
         @DeleteMapping
         public void unmarkedDelete() {
+            // Test fixture method used only for its mapping metadata.
         }
     }
 }

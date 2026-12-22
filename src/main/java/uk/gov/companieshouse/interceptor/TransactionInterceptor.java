@@ -32,6 +32,7 @@ public class TransactionInterceptor implements HandlerInterceptor {
         this.logger = logger;
     }
 
+    @SuppressWarnings("java:S3516")
     @Override
     public boolean preHandle(@NonNull HttpServletRequest request,
                              @NonNull HttpServletResponse response,
