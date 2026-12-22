@@ -7,7 +7,6 @@ import uk.gov.companieshouse.api.handler.exception.URIValidationException;
 import uk.gov.companieshouse.api.model.transaction.Resource;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionPayment;
-import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
 import uk.gov.companieshouse.api.request.QueryParam;
 import uk.gov.companieshouse.client.ApiClientProvider;
 import uk.gov.companieshouse.exception.InternalServerErrorException;
@@ -17,9 +16,6 @@ import uk.gov.companieshouse.model.Constants;
 import uk.gov.companieshouse.service.transaction.DissolutionTransactionConfig;
 
 import java.io.IOException;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;

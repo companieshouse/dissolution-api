@@ -6,11 +6,11 @@ import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
 import uk.gov.companieshouse.config.FeatureConfig;
 import uk.gov.companieshouse.exception.ConflictException;
-import uk.gov.companieshouse.exception.FeatureNotEnabledException;
 import uk.gov.companieshouse.exception.DissolutionInvalidSignatoriesException;
 import uk.gov.companieshouse.exception.DissolutionNotFoundException;
 import uk.gov.companieshouse.exception.DissolutionNotLinkedToTransactionException;
 import uk.gov.companieshouse.exception.DissolutionSignatoryNotFoundException;
+import uk.gov.companieshouse.exception.FeatureNotEnabledException;
 import uk.gov.companieshouse.exception.NotDissolutionApplicantException;
 import uk.gov.companieshouse.exception.NotFoundException;
 import uk.gov.companieshouse.logging.Logger;
@@ -45,7 +45,6 @@ import uk.gov.companieshouse.service.dissolution.validator.TransactionValidator;
 import uk.gov.companieshouse.service.payment.PaymentService;
 import uk.gov.companieshouse.service.transaction.DissolutionTransactionConfig;
 
-import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
 
@@ -368,7 +367,7 @@ public class DissolutionService {
                 .isLinkedToDissolution(dissolution)
                 .validate();
 
-        LocalDateTime deletedAt = generateCurrentDateTime();
+        final var deletedAt = generateCurrentDateTime();
         dissolution.changeStatus(DissolutionStatus.DELETED, deletedAt);
         dissolution.scrubPersonalData();
 
