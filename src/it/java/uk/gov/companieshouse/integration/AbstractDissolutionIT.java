@@ -35,8 +35,12 @@ public abstract class AbstractDissolutionIT extends AbstractIntegrationTest {
 
     protected static final String OFFICER_ONE = "abc123";
     protected static final String OFFICER_ONE_EMAIL = "john@doe.com";
+    protected static final long OFFICER_ONE_DOB_MONTH = 3;
+    protected static final long OFFICER_ONE_DOB_YEAR = 1975;
     protected static final String OFFICER_TWO = "def456";
     protected static final String OFFICER_TWO_EMAIL = "fred@mercure.com";
+    protected static final long OFFICER_TWO_DOB_MONTH = 7;
+    protected static final long OFFICER_TWO_DOB_YEAR = 1982;
 
     protected static Transaction openTransaction() {
         return transaction(TransactionStatus.OPEN);
@@ -55,7 +59,9 @@ public abstract class AbstractDissolutionIT extends AbstractIntegrationTest {
     }
 
     protected void stubOfficers() {
-        stubFor(get(urlPathEqualTo(OFFICERS_URI)).willReturn(okJson(toJson(officersResponse(OFFICER_ONE, OFFICER_TWO)))));
+        stubFor(get(urlPathEqualTo(OFFICERS_URI)).willReturn(okJson(toJson(officersResponse(
+                officer(OFFICER_ONE, OFFICER_ONE_DOB_MONTH, OFFICER_ONE_DOB_YEAR),
+                officer(OFFICER_TWO, OFFICER_TWO_DOB_MONTH, OFFICER_TWO_DOB_YEAR))))));
     }
 
     protected static DissolutionTestDataBuilder aDissolution() {
@@ -85,19 +91,8 @@ public abstract class AbstractDissolutionIT extends AbstractIntegrationTest {
         return Map.of("officer_id", officerId, "has_approved", true, "ip_address", "127.0.0.1");
     }
 
-    /**
-     * Builds a director entry for the initiation request body, including a nested {@code date_of_birth}
-     * object (month/year only, matching the public officers API).
-     */
-    protected static Map<String, Object> initiationDirector(String officerId, String email, long dobMonth, long dobYear) {
-        return Map.of(
-                "officer_id", officerId,
-                "email", email,
-                "date_of_birth", Map.of("month", dobMonth, "year", dobYear));
-    }
-
     @SafeVarargs
-    protected static Map<String, Object> initiationBody(Map<String, Object>... directors) {
+    protected static Map<String, Object> initiationBody(Map<String, String>... directors) {
         return Map.of("directors", List.of(directors));
     }
 

@@ -121,11 +121,21 @@ class DissolutionRequestMapperTest {
         userData.setIpAddress(IP_ADDRESS);
         userData.setUserId(USER_ID);
 
+        final DateOfBirth dateOfBirth1 = new DateOfBirth();
+        dateOfBirth1.setMonth(3L);
+        dateOfBirth1.setYear(1975L);
+
+        final DateOfBirth dateOfBirth2 = new DateOfBirth();
+        dateOfBirth2.setMonth(7L);
+        dateOfBirth2.setYear(1982L);
+
         final CompanyOfficer companyDirector1 = generateCompanyOfficer();
         companyDirector1.setName("Director who will sign themselves");
+        companyDirector1.setDateOfBirth(dateOfBirth1);
 
         final CompanyOfficer companyDirector2 = generateCompanyOfficer();
         companyDirector2.setName("Director who will let someone sign on behalf of them");
+        companyDirector2.setDateOfBirth(dateOfBirth2);
 
         final Map<String, CompanyOfficer> companyDirectors = Map.of(
                 officerId1, companyDirector1,
@@ -138,26 +148,16 @@ class DissolutionRequestMapperTest {
 
         final DissolutionCreateRequest body = DissolutionFixtures.generateDissolutionCreateRequest();
 
-        final DateOfBirth dateOfBirth1 = new DateOfBirth();
-        dateOfBirth1.setMonth(3L);
-        dateOfBirth1.setYear(1975L);
-
-        final DateOfBirth dateOfBirth2 = new DateOfBirth();
-        dateOfBirth2.setMonth(7L);
-        dateOfBirth2.setYear(1982L);
-
         final DirectorRequest selectedDirector1 = aDirectorRequest()
                 .withOfficerId(officerId1)
                 .withEmail(" DIRECTOR@mail.com")
                 .withOnBehalfName(null)
-                .withDateOfBirth(dateOfBirth1)
                 .build();
 
         final DirectorRequest selectedDirector2 = aDirectorRequest()
                 .withOfficerId(officerId2)
                 .withEmail("ACCOUNTANT@mail.com ")
                 .withOnBehalfName("Mr Accountant")
-                .withDateOfBirth(dateOfBirth2)
                 .build();
 
         body.setDirectors(Arrays.asList(selectedDirector1, selectedDirector2));

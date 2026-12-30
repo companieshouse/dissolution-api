@@ -1,5 +1,6 @@
 package uk.gov.companieshouse.fixtures;
 
+import uk.gov.companieshouse.api.model.common.DateOfBirth;
 import uk.gov.companieshouse.model.dto.companyofficers.CompanyOfficer;
 import uk.gov.companieshouse.model.dto.companyofficers.CompanyOfficerLinks;
 import uk.gov.companieshouse.model.dto.companyofficers.CompanyOfficersResponse;
@@ -24,8 +25,18 @@ public class CompanyOfficerFixtures {
         officer.setOfficerRole(OfficerRole.DIRECTOR.getValue());
         officer.setResignedOn(null);
         officer.setLinks(generateCompanyOfficerLinks("123"));
+        officer.setDateOfBirth(generateDateOfBirth());
 
         return officer;
+    }
+
+    public static DateOfBirth generateDateOfBirth() {
+        final DateOfBirth dateOfBirth = new DateOfBirth();
+
+        dateOfBirth.setMonth(1L);
+        dateOfBirth.setYear(1990L);
+
+        return dateOfBirth;
     }
 
     public static CompanyOfficerLinks generateCompanyOfficerLinks(String officerId) {

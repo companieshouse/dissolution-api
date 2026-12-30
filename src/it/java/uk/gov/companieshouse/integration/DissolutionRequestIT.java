@@ -4,6 +4,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -53,13 +54,7 @@ class DissolutionRequestIT extends AbstractDissolutionIT {
                     .expectBody()
                     .jsonPath("$.company_number").isEqualTo(COMPANY_NUMBER)
                     .jsonPath("$.dissolution_status").isEqualTo(DissolutionStatus.PENDING.toString().toLowerCase())
-                    .jsonPath("$.transaction_id").isEqualTo(TRANSACTION_ID)
-                    .jsonPath("$.directors[0].officer_id").isEqualTo(OFFICER_ONE)
-                    .jsonPath("$.directors[0].date_of_birth.month").isEqualTo(3)
-                    .jsonPath("$.directors[0].date_of_birth.year").isEqualTo(1975)
-                    .jsonPath("$.directors[1].officer_id").isEqualTo(OFFICER_TWO)
-                    .jsonPath("$.directors[1].date_of_birth.month").isEqualTo(7)
-                    .jsonPath("$.directors[1].date_of_birth.year").isEqualTo(1982);
+                    .jsonPath("$.transaction_id").isEqualTo(TRANSACTION_ID);
 
             verify(2, getRequestedFor(urlEqualTo(TRANSACTION_URI)));
         }
@@ -125,8 +120,8 @@ class DissolutionRequestIT extends AbstractDissolutionIT {
         authorisedPost(INITIATION_PATH)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(initiationBody(
-                        initiationDirector(OFFICER_ONE, OFFICER_ONE_EMAIL, 3, 1975),
-                        initiationDirector(OFFICER_TWO, OFFICER_TWO_EMAIL, 7, 1982)))
+                        Map.of("officer_id", OFFICER_ONE, "email", OFFICER_ONE_EMAIL),
+                        Map.of("officer_id", OFFICER_TWO, "email", OFFICER_TWO_EMAIL)))
                 .exchange()
                 .expectStatus().isNoContent();
     }

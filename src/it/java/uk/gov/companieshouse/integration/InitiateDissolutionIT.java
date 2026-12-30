@@ -20,7 +20,7 @@ import uk.gov.companieshouse.model.enums.DissolutionStatus;
 class InitiateDissolutionIT extends AbstractDissolutionIT {
 
     @Test
-    @DisplayName("returns 204, moves the draft to pending and emails each signatory")
+    @DisplayName("returns 204, moves the draft to pending, emails each signatory and persists their date of birth from their officer record")
     void returns204AndNotifiesSignatories() {
         stubEmailApi();
         insertDissolution(DissolutionStatus.DRAFT, aDissolution());
@@ -29,8 +29,8 @@ class InitiateDissolutionIT extends AbstractDissolutionIT {
 
         authorisedPost(INITIATION_PATH)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(initiationBody(initiationDirector(OFFICER_ONE, OFFICER_ONE_EMAIL, 3, 1975),
-                        initiationDirector(OFFICER_TWO, OFFICER_TWO_EMAIL, 7, 1982)))
+                .body(initiationBody(Map.of("officer_id", OFFICER_ONE, "email", OFFICER_ONE_EMAIL),
+                        Map.of("officer_id", OFFICER_TWO, "email", OFFICER_TWO_EMAIL)))
                 .exchange()
                 .expectStatus().isNoContent();
 
@@ -40,12 +40,12 @@ class InitiateDissolutionIT extends AbstractDissolutionIT {
                 .extracting(DissolutionDirector::getOfficerId, DissolutionDirector::getEmail,
                         director -> director.getDateOfBirth().getMonth(), director -> director.getDateOfBirth().getYear())
                 .containsExactlyInAnyOrder(
-                        tuple(OFFICER_ONE, OFFICER_ONE_EMAIL, 3L, 1975L),
-                        tuple(OFFICER_TWO, OFFICER_TWO_EMAIL, 7L, 1982L));
+                        tuple(OFFICER_ONE, OFFICER_ONE_EMAIL, OFFICER_ONE_DOB_MONTH, OFFICER_ONE_DOB_YEAR),
+                        tuple(OFFICER_TWO, OFFICER_TWO_EMAIL, OFFICER_TWO_DOB_MONTH, OFFICER_TWO_DOB_YEAR));
         verify(1, postRequestedFor(urlEqualTo(SEND_EMAIL_URI))
-            .withRequestBody(matchingJsonPath("$.email_address", equalTo(OFFICER_ONE_EMAIL))));
+                .withRequestBody(matchingJsonPath("$.email_address", equalTo(OFFICER_ONE_EMAIL))));
         verify(1, postRequestedFor(urlEqualTo(SEND_EMAIL_URI))
-            .withRequestBody(matchingJsonPath("$.email_address", equalTo(OFFICER_TWO_EMAIL))));
+                .withRequestBody(matchingJsonPath("$.email_address", equalTo(OFFICER_TWO_EMAIL))));
     }
 
     @Test
