@@ -29,18 +29,19 @@ class InitiateDissolutionIT extends AbstractDissolutionIT {
 
         authorisedPost(INITIATION_PATH)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(initiationBody(Map.of("officer_id", OFFICER_ONE, "email", OFFICER_ONE_EMAIL),
-                        Map.of("officer_id", OFFICER_TWO, "email", OFFICER_TWO_EMAIL)))
+                .body(initiationBody(initiationDirector(OFFICER_ONE, OFFICER_ONE_EMAIL, 3, 1975),
+                        initiationDirector(OFFICER_TWO, OFFICER_TWO_EMAIL, 7, 1982)))
                 .exchange()
                 .expectStatus().isNoContent();
 
         final Dissolution stored = findOnlyDissolution();
         assertThat(stored.getStatus()).isEqualTo(DissolutionStatus.PENDING);
         assertThat(stored.getData().getDirectors())
-                .extracting(DissolutionDirector::getOfficerId, DissolutionDirector::getEmail)
+                .extracting(DissolutionDirector::getOfficerId, DissolutionDirector::getEmail,
+                        director -> director.getDateOfBirth().getMonth(), director -> director.getDateOfBirth().getYear())
                 .containsExactlyInAnyOrder(
-                        tuple(OFFICER_ONE, OFFICER_ONE_EMAIL),
-                        tuple(OFFICER_TWO, OFFICER_TWO_EMAIL));
+                        tuple(OFFICER_ONE, OFFICER_ONE_EMAIL, 3L, 1975L),
+                        tuple(OFFICER_TWO, OFFICER_TWO_EMAIL, 7L, 1982L));
         verify(1, postRequestedFor(urlEqualTo(SEND_EMAIL_URI))
             .withRequestBody(matchingJsonPath("$.email_address", equalTo(OFFICER_ONE_EMAIL))));
         verify(1, postRequestedFor(urlEqualTo(SEND_EMAIL_URI))

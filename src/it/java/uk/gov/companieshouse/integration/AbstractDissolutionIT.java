@@ -85,8 +85,19 @@ public abstract class AbstractDissolutionIT extends AbstractIntegrationTest {
         return Map.of("officer_id", officerId, "has_approved", true, "ip_address", "127.0.0.1");
     }
 
+    /**
+     * Builds a director entry for the initiation request body, including a nested {@code date_of_birth}
+     * object (month/year only, matching the public officers API).
+     */
+    protected static Map<String, Object> initiationDirector(String officerId, String email, long dobMonth, long dobYear) {
+        return Map.of(
+                "officer_id", officerId,
+                "email", email,
+                "date_of_birth", Map.of("month", dobMonth, "year", dobYear));
+    }
+
     @SafeVarargs
-    protected static Map<String, Object> initiationBody(Map<String, String>... directors) {
+    protected static Map<String, Object> initiationBody(Map<String, Object>... directors) {
         return Map.of("directors", List.of(directors));
     }
 

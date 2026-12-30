@@ -19,6 +19,7 @@ public class DissolutionDirector {
 
     private DirectorApproval approval;
 
+    @Field("date_of_birth")
     private DateOfBirth dateOfBirth;
 
     public String getOfficerId() {
