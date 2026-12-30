@@ -2,6 +2,7 @@ package uk.gov.companieshouse.model.dto.dissolution;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import uk.gov.companieshouse.api.model.common.DateOfBirth;
 
 import java.sql.Timestamp;
 
@@ -14,6 +15,9 @@ public class DissolutionGetDirector {
     private String name;
 
     private String email;
+
+    @JsonProperty("date_of_birth")
+    private DateOfBirth dateOfBirth;
 
     @JsonProperty("approved_at")
     private Timestamp approvedAt;
@@ -60,4 +64,8 @@ public class DissolutionGetDirector {
     public void setOnBehalfName(String onBehalfName) {
         this.onBehalfName = onBehalfName;
     }
+
+    public DateOfBirth getDateOfBirth() { return dateOfBirth; }
+
+    public void setDateOfBirth(DateOfBirth dateOfBirth) { this.dateOfBirth = dateOfBirth; }
 }

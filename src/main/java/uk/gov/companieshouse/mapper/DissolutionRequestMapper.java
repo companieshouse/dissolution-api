@@ -95,6 +95,7 @@ public class DissolutionRequestMapper {
         director.setEmail(selectedDirector.getEmail().trim().toLowerCase());
         director.setOnBehalfName(selectedDirector.getOnBehalfName());
         director.setName(getSelectedDirectorName(selectedDirector, companyDirectors));
+        director.setDateOfBirth(selectedDirector.getDateOfBirth());
 
         return director;
     }

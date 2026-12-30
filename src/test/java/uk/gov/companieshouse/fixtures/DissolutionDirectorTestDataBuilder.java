@@ -1,5 +1,6 @@
 package uk.gov.companieshouse.fixtures;
 
+import uk.gov.companieshouse.api.model.common.DateOfBirth;
 import uk.gov.companieshouse.model.db.dissolution.DissolutionDirector;
 import uk.gov.companieshouse.model.db.dissolution.DirectorApproval;
 
@@ -10,6 +11,7 @@ public class DissolutionDirectorTestDataBuilder {
     private String email = "john@doe.com";
     private String onBehalfName = null;
     private DirectorApproval directorApproval = null;
+    private DateOfBirth dateOfBirth = null;
 
     public static DissolutionDirectorTestDataBuilder aDissolutionDirector() {
         return new DissolutionDirectorTestDataBuilder();
@@ -44,6 +46,11 @@ public class DissolutionDirectorTestDataBuilder {
         return withDirectorApproval(directorApprovalBuilder.build());
     }
 
+    public DissolutionDirectorTestDataBuilder withDateOfBirth(DateOfBirth dateOfBirth) {
+        this.dateOfBirth = dateOfBirth;
+        return this;
+    }
+
     public DissolutionDirector build() {
         final DissolutionDirector director = new DissolutionDirector();
         director.setOfficerId(officerId);
@@ -51,6 +58,7 @@ public class DissolutionDirectorTestDataBuilder {
         director.setEmail(email);
         director.setOnBehalfName(onBehalfName);
         director.setDirectorApproval(directorApproval);
+        director.setDateOfBirth(dateOfBirth);
         return director;
     }
 }

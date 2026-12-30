@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import uk.gov.companieshouse.api.model.common.DateOfBirth;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
 import uk.gov.companieshouse.fixtures.CompanyProfileFixtures;
@@ -35,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static uk.gov.companieshouse.fixtures.CompanyOfficerFixtures.generateCompanyOfficer;
+import static uk.gov.companieshouse.fixtures.DirectorRequestTestDataBuilder.aDirectorRequest;
 
 class DissolutionRequestMapperTest {
 
@@ -136,15 +138,27 @@ class DissolutionRequestMapperTest {
 
         final DissolutionCreateRequest body = DissolutionFixtures.generateDissolutionCreateRequest();
 
-        final DirectorRequest selectedDirector1 = DissolutionFixtures.generateDirectorRequest();
-        selectedDirector1.setOfficerId(officerId1);
-        selectedDirector1.setEmail(" DIRECTOR@mail.com");
-        selectedDirector1.setOnBehalfName(null);
+        final DateOfBirth dateOfBirth1 = new DateOfBirth();
+        dateOfBirth1.setMonth(3L);
+        dateOfBirth1.setYear(1975L);
 
-        final DirectorRequest selectedDirector2 = DissolutionFixtures.generateDirectorRequest();
-        selectedDirector2.setOfficerId(officerId2);
-        selectedDirector2.setEmail("ACCOUNTANT@mail.com ");
-        selectedDirector2.setOnBehalfName("Mr Accountant");
+        final DateOfBirth dateOfBirth2 = new DateOfBirth();
+        dateOfBirth2.setMonth(7L);
+        dateOfBirth2.setYear(1982L);
+
+        final DirectorRequest selectedDirector1 = aDirectorRequest()
+                .withOfficerId(officerId1)
+                .withEmail(" DIRECTOR@mail.com")
+                .withOnBehalfName(null)
+                .withDateOfBirth(dateOfBirth1)
+                .build();
+
+        final DirectorRequest selectedDirector2 = aDirectorRequest()
+                .withOfficerId(officerId2)
+                .withEmail("ACCOUNTANT@mail.com ")
+                .withOnBehalfName("Mr Accountant")
+                .withDateOfBirth(dateOfBirth2)
+                .build();
 
         body.setDirectors(Arrays.asList(selectedDirector1, selectedDirector2));
 
@@ -157,12 +171,14 @@ class DissolutionRequestMapperTest {
         assertEquals("Director who will sign themselves", dissolutionDirector1.getName());
         assertEquals("director@mail.com", dissolutionDirector1.getEmail());
         assertNull(dissolutionDirector1.getOnBehalfName());
+        assertEquals(dateOfBirth1, dissolutionDirector1.getDateOfBirth());
 
         final DissolutionDirector dissolutionDirector2 = dissolution.getData().getDirectors().get(1);
         assertEquals(officerId2, dissolutionDirector2.getOfficerId());
         assertEquals("Director who will let someone sign on behalf of them", dissolutionDirector2.getName());
         assertEquals("accountant@mail.com", dissolutionDirector2.getEmail());
         assertEquals("Mr Accountant", dissolutionDirector2.getOnBehalfName());
+        assertEquals(dateOfBirth2, dissolutionDirector2.getDateOfBirth());
     }
 
     @Test

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import uk.gov.companieshouse.api.model.common.DateOfBirth;
 
 public class DirectorRequest {
 
@@ -19,6 +20,9 @@ public class DirectorRequest {
     @JsonProperty("on_behalf_name")
     @Size(min = 1, max = 250)
     private String onBehalfName;
+
+    @JsonProperty("date_of_birth")
+    private DateOfBirth dateOfBirth;
 
     public String getOfficerId() {
         return officerId;
@@ -43,4 +47,9 @@ public class DirectorRequest {
     public void setOnBehalfName(String onBehalfName) {
         this.onBehalfName = onBehalfName;
     }
+
+
+    public DateOfBirth getDateOfBirth() {return dateOfBirth;}
+
+    public void setDateOfBirth(DateOfBirth dateOfBirth) { this.dateOfBirth = dateOfBirth;}
 }
