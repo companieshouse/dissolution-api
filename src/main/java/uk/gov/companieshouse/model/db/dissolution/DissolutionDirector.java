@@ -1,6 +1,7 @@
 package uk.gov.companieshouse.model.db.dissolution;
 
 import org.springframework.data.mongodb.core.mapping.Field;
+import uk.gov.companieshouse.api.model.common.DateOfBirth;
 
 import java.util.Objects;
 
@@ -17,6 +18,9 @@ public class DissolutionDirector {
     private String onBehalfName;
 
     private DirectorApproval approval;
+
+    @Field("date_of_birth")
+    private DateOfBirth dateOfBirth;
 
     public String getOfficerId() {
         return officerId;
@@ -62,6 +66,10 @@ public class DissolutionDirector {
     public void setDirectorApproval(DirectorApproval approval) {
         this.approval = approval;
     }
+
+    public DateOfBirth getDateOfBirth() { return dateOfBirth; }
+
+    public void setDateOfBirth(DateOfBirth dateOfBirth) { this.dateOfBirth = dateOfBirth; }
 
     public boolean hasDetailsChanged(String email, String onBehalfName) {
         final var trimmedEmail = email != null ? email.trim().toLowerCase() : null;

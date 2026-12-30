@@ -1,6 +1,7 @@
 package uk.gov.companieshouse.mapper;
 
 import org.junit.jupiter.api.Test;
+import uk.gov.companieshouse.api.model.common.DateOfBirth;
 import uk.gov.companieshouse.api.model.transaction.Transaction;
 import uk.gov.companieshouse.api.model.transaction.TransactionStatus;
 import uk.gov.companieshouse.fixtures.DissolutionFixtures;
@@ -28,6 +29,7 @@ import java.util.Arrays;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static uk.gov.companieshouse.fixtures.DissolutionDirectorTestDataBuilder.aDissolutionDirector;
 import static uk.gov.companieshouse.fixtures.DissolutionFixtures.generateDissolutionCertificate;
 import static uk.gov.companieshouse.fixtures.TransactionFixtures.TRANSACTION_ID;
 import static uk.gov.companieshouse.model.Constants.DISSOLUTION_BASE_URI_PATTERN;
@@ -103,20 +105,32 @@ class DissolutionResponseMapperTest {
     void mapToDissolutionGetResponse_mapsDirectorInDissolutionToDissolutionGetDirectors() {
         final Dissolution dissolution = DissolutionFixtures.generateDissolution();
 
-        final DissolutionDirector director1 = DissolutionFixtures.generateDissolutionDirector();
-        director1.setOfficerId("abc123");
-        director1.setName("Director who will sign themselves");
-        director1.setEmail("director@mail.com");
-        director1.setOnBehalfName(null);
-        director1.setDirectorApproval(DissolutionFixtures.generateDirectorApproval());
+        final DateOfBirth dateOfBirth1 = new DateOfBirth();
+        dateOfBirth1.setMonth(3L);
+        dateOfBirth1.setYear(1975L);
+
+        final DissolutionDirector director1 = aDissolutionDirector()
+                .withOfficerId("abc123")
+                .withName("Director who will sign themselves")
+                .withEmail("director@mail.com")
+                .withOnBehalfName(null)
+                .withDirectorApproval(DissolutionFixtures.generateDirectorApproval())
+                .withDateOfBirth(dateOfBirth1)
+                .build();
         final Timestamp expectedTimestamp1 = Timestamp.valueOf(director1.getDirectorApproval().getDateTime());
 
-        final DissolutionDirector director2 = DissolutionFixtures.generateDissolutionDirector();
-        director2.setOfficerId("def456");
-        director2.setName("Director who will let someone sign on behalf of them");
-        director2.setEmail("accountant@mail.com");
-        director2.setOnBehalfName("Mr Accountant");
-        director2.setDirectorApproval(DissolutionFixtures.generateDirectorApproval());
+        final DateOfBirth dateOfBirth2 = new DateOfBirth();
+        dateOfBirth2.setMonth(7L);
+        dateOfBirth2.setYear(1982L);
+
+        final DissolutionDirector director2 = aDissolutionDirector()
+                .withOfficerId("def456")
+                .withName("Director who will let someone sign on behalf of them")
+                .withEmail("accountant@mail.com")
+                .withOnBehalfName("Mr Accountant")
+                .withDirectorApproval(DissolutionFixtures.generateDirectorApproval())
+                .withDateOfBirth(dateOfBirth2)
+                .build();
         final Timestamp expectedTimestamp2 = Timestamp.valueOf(director2.getDirectorApproval().getDateTime());
 
         dissolution.getData().setDirectors(Arrays.asList(director1, director2));
@@ -129,6 +143,7 @@ class DissolutionResponseMapperTest {
         assertNull(result.getDirectors().getFirst().getOnBehalfName());
         assertNotNull(result.getDirectors().get(0).getApprovedAt());
         assertEquals(expectedTimestamp1, result.getDirectors().get(0).getApprovedAt());
+        assertEquals(dateOfBirth1, result.getDirectors().get(0).getDateOfBirth());
 
         assertEquals("def456", result.getDirectors().get(1).getOfficerId());
         assertEquals("Director who will let someone sign on behalf of them", result.getDirectors().get(1).getName());
@@ -136,6 +151,7 @@ class DissolutionResponseMapperTest {
         assertEquals("Mr Accountant", result.getDirectors().get(1).getOnBehalfName());
         assertNotNull(result.getDirectors().get(1).getApprovedAt());
         assertEquals(expectedTimestamp2, result.getDirectors().get(1).getApprovedAt());
+        assertEquals(dateOfBirth2, result.getDirectors().get(1).getDateOfBirth());
 
         assertEquals(2, result.getDirectors().size());
     }

@@ -44,6 +44,7 @@ import uk.gov.companieshouse.api.util.security.EricConstants;
 import uk.gov.companieshouse.api.util.security.Permission;
 import uk.gov.companieshouse.api.util.security.SecurityConstants;
 import uk.gov.companieshouse.config.AbstractMongoConfig;
+import uk.gov.companieshouse.api.model.common.DateOfBirth;
 import uk.gov.companieshouse.fixtures.CompanyOfficerFixtures;
 import uk.gov.companieshouse.fixtures.DissolutionDirectorTestDataBuilder;
 import uk.gov.companieshouse.fixtures.TransactionFixtures;
@@ -196,9 +197,27 @@ public abstract class AbstractIntegrationTest {
         return officer;
     }
 
+    /**
+     * Builds an officer with a specific month/year date of birth, as returned by the public officers API.
+     */
+    protected static CompanyOfficer officer(String officerId, long dobMonth, long dobYear) {
+        final CompanyOfficer officer = officer(officerId);
+        final DateOfBirth dateOfBirth = new DateOfBirth();
+        dateOfBirth.setMonth(dobMonth);
+        dateOfBirth.setYear(dobYear);
+        officer.setDateOfBirth(dateOfBirth);
+        return officer;
+    }
+
     protected static CompanyOfficersResponse officersResponse(String... officerIds) {
         final CompanyOfficersResponse response = new CompanyOfficersResponse();
         response.setItems(Arrays.stream(officerIds).map(AbstractIntegrationTest::officer).toList());
+        return response;
+    }
+
+    protected static CompanyOfficersResponse officersResponse(CompanyOfficer... officers) {
+        final CompanyOfficersResponse response = new CompanyOfficersResponse();
+        response.setItems(Arrays.asList(officers));
         return response;
     }
 

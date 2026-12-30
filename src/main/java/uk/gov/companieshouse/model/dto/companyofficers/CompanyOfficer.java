@@ -2,6 +2,7 @@ package uk.gov.companieshouse.model.dto.companyofficers;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import uk.gov.companieshouse.api.model.common.DateOfBirth;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class CompanyOfficer {
@@ -13,6 +14,9 @@ public class CompanyOfficer {
 
     @JsonProperty("resigned_on")
     private String resignedOn;
+
+    @JsonProperty("date_of_birth")
+    private DateOfBirth dateOfBirth;
 
     private CompanyOfficerLinks links;
 
@@ -47,4 +51,9 @@ public class CompanyOfficer {
     public void setLinks(CompanyOfficerLinks links) {
         this.links = links;
     }
+
+    public DateOfBirth getDateOfBirth() { return dateOfBirth; }
+
+    public void setDateOfBirth(DateOfBirth dateOfBirth) { this.dateOfBirth = dateOfBirth; }
+
 }

@@ -1,7 +1,6 @@
 package uk.gov.companieshouse.model.dto.dissolution;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -43,4 +42,5 @@ public class DirectorRequest {
     public void setOnBehalfName(String onBehalfName) {
         this.onBehalfName = onBehalfName;
     }
+
 }

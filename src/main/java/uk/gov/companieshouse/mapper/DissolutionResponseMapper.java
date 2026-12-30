@@ -101,6 +101,7 @@ public class DissolutionResponseMapper extends ResponseMapper {
         getDirector.setName(director.getName());
         getDirector.setEmail(director.getEmail());
         getDirector.setOnBehalfName(director.getOnBehalfName());
+        getDirector.setDateOfBirth(director.getDateOfBirth());
 
         Optional
                 .ofNullable(director.getDirectorApproval())
